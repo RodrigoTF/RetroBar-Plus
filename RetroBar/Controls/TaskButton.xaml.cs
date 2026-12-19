@@ -497,7 +497,7 @@ namespace RetroBar.Controls
             popup.Opened += (_, _) =>
             {
                 outerBorder.UpdateLayout();
-                popup.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, (Action)(() =>
+                popup.Dispatcher.InvokeAsync(() =>
                 {
                     if (!(PresentationSource.FromVisual(outerBorder) is HwndSource hwndSource))
                         return;
@@ -529,7 +529,7 @@ namespace RetroBar.Controls
                             DwmUpdateThumbnailProperties(thumbId, ref props);
                         }
                     }
-                }), DispatcherPriority.Loaded);
+                }, DispatcherPriority.Loaded);
             };
 
             popup.Closed += (_, _) => UnregisterAllThumbs();
@@ -685,6 +685,9 @@ namespace RetroBar.Controls
         }
     }
 }
+
+
+
 
 
 
