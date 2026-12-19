@@ -70,7 +70,7 @@ namespace RetroBar.Controls
 
         private void Settings_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(Settings.CombineTaskbarButtons) && Folder != null)
+            if ((e.PropertyName == nameof(Settings.CombineTaskbarButtons) || e.PropertyName == nameof(Settings.QuickLaunchMaxIcons)) && Folder != null)
             {
                 ApplyPinnedDeduplicationFilter((ListCollectionView)CollectionViewSource.GetDefaultView(Folder.Files));
                 return;
@@ -124,26 +124,101 @@ namespace RetroBar.Controls
             }
         }
 
+        private readonly System.Collections.Generic.List<ShellFile> _overflowFiles = new();
+        private System.Windows.Controls.Button _overflowButton;
+
+        private void EnsureOverflowButton()
+        {
+            if (_overflowButton != null)
+                return;
+
+            _overflowButton = new System.Windows.Controls.Button
+            {
+                Content = "»",
+                FontSize = 11,
+                FontWeight = FontWeights.Bold,
+                Padding = new Thickness(3, 0, 3, 0),
+                Margin = new Thickness(1, 0, 2, 0),
+                VerticalAlignment = VerticalAlignment.Stretch,
+                Background = System.Windows.Media.Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Foreground = System.Windows.Media.Brushes.White,
+                ToolTip = "Mais itens",
+                Visibility = Visibility.Collapsed
+            };
+
+            _overflowButton.Click += (_, _) =>
+            {
+                var menu = new System.Windows.Controls.ContextMenu();
+                foreach (var sf in _overflowFiles)
+                {
+                    var item = new System.Windows.Controls.MenuItem
+                    {
+                        Header = System.IO.Path.GetFileNameWithoutExtension(sf.DisplayName)
+                    };
+                    var pathToRun = sf.Path;
+                    item.Click += (_, _) => ShellHelper.StartProcess(pathToRun);
+                    menu.Items.Add(item);
+                }
+                if (menu.Items.Count > 0)
+                {
+                    menu.PlacementTarget = _overflowButton;
+                    menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+                    menu.IsOpen = true;
+                }
+            };
+
+            if (ToolbarItems.Parent is System.Windows.Controls.Panel parentPanel)
+            {
+                parentPanel.Children.Add(_overflowButton);
+            }
+        }
+
         private void ApplyPinnedDeduplicationFilter(ListCollectionView cvs)
         {
             if (cvs == null) return;
 
-            if (!Settings.Instance.CombineTaskbarButtons)
+            _overflowFiles.Clear();
+            int maxIcons = Settings.Instance.QuickLaunchMaxIcons;
+            bool combine = Settings.Instance.CombineTaskbarButtons;
+
+            if (!combine && maxIcons <= 0)
             {
                 cvs.Filter = null;
+                if (_overflowButton != null) _overflowButton.Visibility = Visibility.Collapsed;
                 return;
             }
 
             var seenTargets = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            int visibleCount = 0;
+
             cvs.Filter = obj =>
             {
                 if (obj is ShellFile sf)
                 {
-                    string target = ResolveShortcutTarget(sf.Path);
-                    return seenTargets.Add(target);
+                    if (combine)
+                    {
+                        string target = ResolveShortcutTarget(sf.Path);
+                        if (!seenTargets.Add(target))
+                            return false;
+                    }
+
+                    if (maxIcons > 0 && visibleCount >= maxIcons)
+                    {
+                        _overflowFiles.Add(sf);
+                        return false;
+                    }
+
+                    visibleCount++;
                 }
                 return true;
             };
+
+            EnsureOverflowButton();
+            if (_overflowButton != null)
+            {
+                _overflowButton.Visibility = _overflowFiles.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
         }
 
         private void SetupFolder(string path)
@@ -378,3 +453,4 @@ namespace RetroBar.Controls
         }
     }
 }
+

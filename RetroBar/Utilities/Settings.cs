@@ -228,6 +228,13 @@ namespace RetroBar.Utilities
             set => Set(ref _showMultiMon, value);
         }
 
+        private int _quickLaunchMaxIcons = 3;
+        public int QuickLaunchMaxIcons
+        {
+            get => _quickLaunchMaxIcons;
+            set => Set(ref _quickLaunchMaxIcons, value);
+        }
+
         private bool _usePinnedTaskbarItems = true;
         public bool UsePinnedTaskbarItems
         {
@@ -629,6 +636,7 @@ namespace RetroBar.Utilities
 }
     #endregion
 }
+
 
 
 
