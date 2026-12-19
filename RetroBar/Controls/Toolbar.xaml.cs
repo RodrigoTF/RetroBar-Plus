@@ -21,6 +21,12 @@ namespace RetroBar.Controls
     {
         private bool _ignoreNextUpdate;
         private bool _isLoaded;
+        private readonly List<ShellFile> _overflowFiles = new();
+        private Button _overflowButton;
+        private bool _isDraggingChevron;
+        private bool _chevronDidDrag;
+        private Point _chevronDragStart;
+        private int _chevronStartMaxIcons;
 
         private enum MenuItem : uint
         {
@@ -72,7 +78,7 @@ namespace RetroBar.Controls
         {
             if ((e.PropertyName == nameof(Settings.CombineTaskbarButtons) || e.PropertyName == nameof(Settings.QuickLaunchMaxIcons)) && Folder != null)
             {
-                ApplyPinnedDeduplicationFilter((ListCollectionView)CollectionViewSource.GetDefaultView(Folder.Files));
+                Refresh();
                 return;
             }
 
@@ -100,7 +106,7 @@ namespace RetroBar.Controls
             }
 
             ListCollectionView cvs = (ListCollectionView)CollectionViewSource.GetDefaultView(Folder.Files);
-                ApplyPinnedDeduplicationFilter(cvs);
+            ApplyPinnedDeduplicationFilter(cvs);
             cvs.Refresh();
         }
 
@@ -124,19 +130,12 @@ namespace RetroBar.Controls
             }
         }
 
-        private readonly System.Collections.Generic.List<ShellFile> _overflowFiles = new();
-        private System.Windows.Controls.Button _overflowButton;
-        private bool _isDraggingChevron;
-        private bool _chevronDidDrag;
-        private System.Windows.Point _chevronDragStart;
-        private int _chevronStartMaxIcons;
-
         private void EnsureOverflowButton()
         {
             if (_overflowButton != null)
                 return;
 
-            _overflowButton = new System.Windows.Controls.Button
+            _overflowButton = new Button
             {
                 Content = "»",
                 FontSize = 11,
@@ -200,7 +199,7 @@ namespace RetroBar.Controls
 
                 if (!_chevronDidDrag)
                 {
-                    var menu = new System.Windows.Controls.ContextMenu();
+                    var menu = new ContextMenu();
                     foreach (var sf in _overflowFiles)
                     {
                         var item = new System.Windows.Controls.MenuItem
@@ -220,7 +219,7 @@ namespace RetroBar.Controls
                 }
             };
 
-            if (ToolbarItems.Parent is System.Windows.Controls.Panel parentPanel && !parentPanel.Children.Contains(_overflowButton))
+            if (ToolbarItems.Parent is Panel parentPanel && !parentPanel.Children.Contains(_overflowButton))
             {
                 parentPanel.Children.Add(_overflowButton);
             }
@@ -234,8 +233,8 @@ namespace RetroBar.Controls
             int maxIcons = Settings.Instance.QuickLaunchMaxIcons;
             bool combine = Settings.Instance.CombineTaskbarButtons;
 
-            var allowedPaths = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var seenTargets = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var allowedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             int visibleCount = 0;
 
             foreach (var obj in Folder.Files)
@@ -294,8 +293,8 @@ namespace RetroBar.Controls
             {
                 ToolbarItems.ItemsSource = Folder.Files;
                 ListCollectionView cvs = (ListCollectionView)CollectionViewSource.GetDefaultView(Folder.Files);
-                ApplyPinnedDeduplicationFilter(cvs);
                 cvs.CustomSort = new ToolbarSorter(this);
+                ApplyPinnedDeduplicationFilter(cvs);
             }
         }
 
@@ -308,12 +307,19 @@ namespace RetroBar.Controls
                 itemPaths.Add(file.Path);
             }
 
+            foreach (ShellFile file in _overflowFiles)
+            {
+                if (!itemPaths.Contains(file.Path))
+                {
+                    itemPaths.Add(file.Path);
+                }
+            }
+
             // small optimization, only other toolbars with this folder need to reload when the setting is saved.
             _ignoreNextUpdate = true;
 
             Settings.Instance.QuickLaunchOrder = itemPaths;
         }
-
         public void AddToSource(StringCollection filesToAdd)
         {
             string sourcePath = Environment.ExpandEnvironmentVariables(Path);
@@ -508,4 +514,3 @@ namespace RetroBar.Controls
         }
     }
 }
-
