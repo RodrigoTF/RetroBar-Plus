@@ -10,6 +10,7 @@
         Width="Auto"
         MinWidth="413"
         ResizeMode="NoResize"
+        ShowInTaskbar="False"
         SizeToContent="WidthAndHeight"
         FlowDirection="{DynamicResource flow_direction}"
         Style="{DynamicResource PropertiesWindow}"
@@ -312,13 +313,11 @@
                                         Content="{DynamicResource select_location}"
                                         Click="SetQuickLaunchLocation_OnClick" />
                             </DockPanel>
-                <CheckBox x:Name="cbUsePinnedTaskbarItems"
-                          Margin="24,4,0,4"
+                <CheckBox x:Name="cbUsePinnedTaskbarItems" Margin="20,4,0,4" HorizontalAlignment="Left"
                           Content="Usar aplicativos fixados na barra de tarefas (em vez da pasta antiga)"
                           IsChecked="{Binding Source={x:Static Settings:Settings.Instance}, Path=UsePinnedTaskbarItems, UpdateSourceTrigger=PropertyChanged}"
                           Visibility="{Binding Source={x:Static Settings:Settings.Instance}, Path=ShowQuickLaunch, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource boolToVisibilityConverter}}" />
-                <StackPanel Orientation="Horizontal"
-                            Margin="24,4,0,4"
+                <StackPanel Orientation="Horizontal" Margin="20,4,0,4" HorizontalAlignment="Left"
                             Visibility="{Binding Source={x:Static Settings:Settings.Instance}, Path=ShowQuickLaunch, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource boolToVisibilityConverter}}">
                     <TextBlock Text="Máximo de ícones visíveis (0 = todos):"
                                VerticalAlignment="Center"
@@ -656,6 +655,7 @@
         </StackPanel>
     </Grid>
 </Window>
+
 
 
 
