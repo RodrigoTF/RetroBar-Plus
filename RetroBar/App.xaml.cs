@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Microsoft.Win32;
+using System;
 using ManagedShell;
 using RetroBar.Utilities;
 using System.Windows;
@@ -50,9 +51,26 @@ namespace RetroBar
             Current.Shutdown();
         }
 
+                private static void EnsurePrintScreenSnippingEnabled()
+        {
+            try
+            {
+                using var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Keyboard");
+                if (key != null && (key.GetValue("PrintScreenKeyForSnippingEnabled") is not int val || val != 1))
+                {
+                    key.SetValue("PrintScreenKeyForSnippingEnabled", 1, RegistryValueKind.DWord);
+                }
+            }
+            catch
+            {
+                // Ignora falhas de acesso ao registro
+            }
+        }
+
         private void App_OnStartup(object sender, StartupEventArgs e)
         {
             TaskbarAlignmentHelper.SetLeftIfWindows11();
+            EnsurePrintScreenSnippingEnabled();
             if (Settings.Instance.UseSoftwareRendering)
             {
                 RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
@@ -208,4 +226,5 @@ namespace RetroBar
         }
     }
 }
+
 
