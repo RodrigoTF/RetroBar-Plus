@@ -569,9 +569,12 @@ namespace RetroBar.Controls
 
                     _pressedActiveGroupWindow = null;
 
-                    if (isTargetActive && targetWindow.CanMinimize)
+                    if (isTargetActive)
                     {
-                        targetWindow.Minimize();
+                        if (_groupPopup?.IsOpen == true)
+                            CloseGroupPopup();
+                        else
+                            ShowGroupPopup();
                     }
                     else
                     {
@@ -680,6 +683,7 @@ namespace RetroBar.Controls
         }
     }
 }
+
 
 
 
