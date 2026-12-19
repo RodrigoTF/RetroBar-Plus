@@ -1,4 +1,5 @@
-﻿using GongSolutions.Wpf.DragDrop;
+﻿using System.Windows.Media.Animation;
+using GongSolutions.Wpf.DragDrop;
 using ManagedShell.AppBar;
 using ManagedShell.WindowsTasks;
 using ManagedShell.Common.Helpers;
@@ -328,6 +329,28 @@ namespace RetroBar.Controls
                 e.Handled = true;
         }
     
+        private void AnimateButtonSlide(FrameworkElement element, double fromX)
+        {
+            if (element == null || Math.Abs(fromX) < 1)
+                return;
+
+            var transform = element.RenderTransform as System.Windows.Media.TranslateTransform;
+            if (transform == null)
+            {
+                transform = new System.Windows.Media.TranslateTransform();
+                element.RenderTransform = transform;
+            }
+
+            var anim = new DoubleAnimation
+            {
+                From = fromX,
+                To = 0,
+                Duration = TimeSpan.FromMilliseconds(140),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            transform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, anim);
+        }
+
         private void MoveWindowInList(ManagedShell.WindowsTasks.ApplicationWindow sourceWindow, ManagedShell.WindowsTasks.ApplicationWindow targetWindow)
         {
             if (ReferenceEquals(sourceWindow, targetWindow))
@@ -342,6 +365,17 @@ namespace RetroBar.Controls
             if (oldIndex < 0 || targetIndex < 0 || oldIndex == targetIndex)
                 return;
 
+            // Guarda a posição X antiga dos botões visíveis antes de reordenar
+            var oldPositions = new System.Collections.Generic.Dictionary<object, double>();
+            foreach (var item in TasksList.Items)
+            {
+                if (TasksList.ItemContainerGenerator.ContainerFromItem(item) is FrameworkElement container)
+                {
+                    var pt = container.TranslatePoint(new Point(0, 0), TasksList);
+                    oldPositions[item] = pt.X;
+                }
+            }
+
             var moveMethod = sourceList.GetType().GetMethod("Move", new[] { typeof(int), typeof(int) });
             if (moveMethod != null)
             {
@@ -355,6 +389,23 @@ namespace RetroBar.Controls
 
             taskbarItems?.Refresh();
             SetTaskButtonWidth();
+
+            // Após o layout atualizar, anima cada botão que mudou de lugar deslizando até a nova posição
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+            {
+                foreach (var kvp in oldPositions)
+                {
+                    if (TasksList.ItemContainerGenerator.ContainerFromItem(kvp.Key) is FrameworkElement container)
+                    {
+                        var newPt = container.TranslatePoint(new Point(0, 0), TasksList);
+                        double deltaX = kvp.Value - newPt.X;
+                        if (Math.Abs(deltaX) > 2)
+                        {
+                            AnimateButtonSlide(container, deltaX);
+                        }
+                    }
+                }
+            }));
         }
 
         void IDropTarget.DragOver(IDropInfo dropInfo)
@@ -378,6 +429,7 @@ namespace RetroBar.Controls
         }
 }
 }
+
 
 
 
