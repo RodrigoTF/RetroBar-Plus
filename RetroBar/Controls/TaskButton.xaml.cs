@@ -285,6 +285,7 @@ namespace RetroBar.Controls
         private Popup _groupPopup;
         private DispatcherTimer _hoverOpenTimer;
         private DispatcherTimer _hoverCloseTimer;
+        private ManagedShell.WindowsTasks.ApplicationWindow _lastActiveGroupWindow;
         private readonly List<IntPtr> _activeThumbs = new List<IntPtr>();
 
         private void EnsureHoverTimers()
@@ -478,6 +479,7 @@ namespace RetroBar.Controls
                 card.MouseLeftButtonUp += (_, _) =>
                 {
                     CloseGroupPopup();
+                    _lastActiveGroupWindow = target;
                     if (target.State == ApplicationWindow.WindowState.Active && target.CanMinimize)
                         target.Minimize();
                     else
@@ -537,6 +539,8 @@ namespace RetroBar.Controls
             if (Window == null || Host == null)
                 return;
 
+            ManagedShell.WindowsTasks.ApplicationWindow targetWindow = Window;
+
             if (Settings.Instance.CombineTaskbarButtons)
             {
                 var group = Host.GetGroupWindows(Window);
@@ -544,6 +548,29 @@ namespace RetroBar.Controls
                 {
                     _hoverOpenTimer?.Stop();
                     CloseGroupPopup();
+
+                    // Prioridade: 1) janela do grupo que esta ativa agora, 2) ultima janela usada registrada, 3) Window base
+                    var activeInGroup = System.Linq.Enumerable.FirstOrDefault(group, w => w.State == ApplicationWindow.WindowState.Active);
+                    if (activeInGroup != null)
+                    {
+                        targetWindow = activeInGroup;
+                    }
+                    else if (_lastActiveGroupWindow != null && group.Contains(_lastActiveGroupWindow))
+                    {
+                        targetWindow = _lastActiveGroupWindow;
+                    }
+
+                    _lastActiveGroupWindow = targetWindow;
+
+                    if (targetWindow.State == ApplicationWindow.WindowState.Active && targetWindow.CanMinimize)
+                    {
+                        targetWindow.Minimize();
+                    }
+                    else
+                    {
+                        targetWindow.BringToFront();
+                    }
+                    return;
                 }
             }
 
@@ -637,5 +664,6 @@ namespace RetroBar.Controls
         }
     }
 }
+
 
 
