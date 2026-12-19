@@ -185,7 +185,15 @@ namespace RetroBar.Controls
                 {
                     var item = new System.Windows.Controls.MenuItem
                     {
-                        Header = System.IO.Path.GetFileNameWithoutExtension(sf.DisplayName)
+                        Header = System.IO.Path.GetFileNameWithoutExtension(sf.DisplayName),
+                        Icon = sf.SmallIcon != null
+                            ? new System.Windows.Controls.Image
+                            {
+                                Source = sf.SmallIcon,
+                                Width = 16,
+                                Height = 16
+                            }
+                            : null
                     };
                     var pathToRun = sf.Path;
                     item.Click += (_, _) => ShellHelper.StartProcess(pathToRun);
@@ -519,5 +527,6 @@ namespace RetroBar.Controls
         }
     }
 }
+
 
 
