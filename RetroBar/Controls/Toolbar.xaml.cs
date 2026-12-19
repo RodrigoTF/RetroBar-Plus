@@ -22,8 +22,7 @@ namespace RetroBar.Controls
         private bool _ignoreNextUpdate;
         private bool _isLoaded;
         private readonly List<ShellFile> _overflowFiles = new();
-        private Button _overflowButton;
-        private bool _isDraggingChevron;
+                private bool _isDraggingChevron;
         private bool _chevronDidDrag;
         private Point _chevronDragStart;
         private int _chevronStartMaxIcons;
@@ -130,98 +129,74 @@ namespace RetroBar.Controls
             }
         }
 
-        private void EnsureOverflowButton()
+                private void EnsureOverflowButton()
         {
-            if (_overflowButton != null)
+            // Botao definido diretamente no Toolbar.xaml (OverflowButton)
+        }
+
+        private void OverflowButton_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            _isDraggingChevron = true;
+            _chevronDidDrag = false;
+            _chevronDragStart = e.GetPosition(this);
+            _chevronStartMaxIcons = Settings.Instance.QuickLaunchMaxIcons > 0
+                ? Settings.Instance.QuickLaunchMaxIcons
+                : (ToolbarItems.Items.Count > 0 ? ToolbarItems.Items.Count : 1);
+            OverflowButton.CaptureMouse();
+        }
+
+        private void OverflowButton_PreviewMouseMove(object sender, MouseEventArgs e)
+        {
+            if (!_isDraggingChevron || e.LeftButton != MouseButtonState.Pressed)
                 return;
 
-            _overflowButton = new Button
+            var current = e.GetPosition(this);
+            double deltaX = current.X - _chevronDragStart.X;
+
+            if (Math.Abs(deltaX) >= 5)
             {
-                Content = "»",
-                FontSize = 11,
-                FontWeight = FontWeights.Bold,
-                Padding = new Thickness(4, 0, 4, 0),
-                Margin = new Thickness(2, 0, 2, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-                VerticalContentAlignment = VerticalAlignment.Center,
-                MinHeight = 20,
-                MinWidth = 16,
-                Background = System.Windows.Media.Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-                Foreground = System.Windows.Media.Brushes.White,
-                ToolTip = "Clique para ver mais itens ou arraste para ajustar a quantidade",
-                Visibility = Visibility.Collapsed
-            };
+                _chevronDidDrag = true;
+                OverflowButton.Cursor = Cursors.SizeWE;
 
-            _overflowButton.PreviewMouseLeftButtonDown += (_, e) =>
-            {
-                _isDraggingChevron = true;
-                _chevronDidDrag = false;
-                _chevronDragStart = e.GetPosition(this);
-                _chevronStartMaxIcons = Settings.Instance.QuickLaunchMaxIcons > 0
-                    ? Settings.Instance.QuickLaunchMaxIcons
-                    : (ToolbarItems.Items.Count > 0 ? ToolbarItems.Items.Count : 1);
-                _overflowButton.CaptureMouse();
-            };
+                int iconStep = (int)Math.Round(deltaX / 24.0);
+                int totalAvailable = ToolbarItems.Items.Count + _overflowFiles.Count;
+                int newMax = Math.Max(1, Math.Min(totalAvailable, _chevronStartMaxIcons + iconStep));
 
-            _overflowButton.PreviewMouseMove += (_, e) =>
-            {
-                if (!_isDraggingChevron || e.LeftButton != MouseButtonState.Pressed)
-                    return;
-
-                var current = e.GetPosition(this);
-                double deltaX = current.X - _chevronDragStart.X;
-
-                if (Math.Abs(deltaX) >= 5)
+                if (newMax != Settings.Instance.QuickLaunchMaxIcons)
                 {
-                    _chevronDidDrag = true;
-                    _overflowButton.Cursor = Cursors.SizeWE;
-
-                    int iconStep = (int)Math.Round(deltaX / 24.0);
-                    int totalAvailable = ToolbarItems.Items.Count + _overflowFiles.Count;
-                    int newMax = Math.Max(1, Math.Min(totalAvailable, _chevronStartMaxIcons + iconStep));
-
-                    if (newMax != Settings.Instance.QuickLaunchMaxIcons)
-                    {
-                        Settings.Instance.QuickLaunchMaxIcons = newMax;
-                    }
+                    Settings.Instance.QuickLaunchMaxIcons = newMax;
                 }
-            };
+            }
+        }
 
-            _overflowButton.PreviewMouseLeftButtonUp += (_, _) =>
+        private void OverflowButton_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (!_isDraggingChevron)
+                return;
+
+            _isDraggingChevron = false;
+            OverflowButton.ReleaseMouseCapture();
+            OverflowButton.Cursor = Cursors.Arrow;
+
+            if (!_chevronDidDrag)
             {
-                if (!_isDraggingChevron)
-                    return;
-
-                _isDraggingChevron = false;
-                _overflowButton.ReleaseMouseCapture();
-                _overflowButton.Cursor = Cursors.Arrow;
-
-                if (!_chevronDidDrag)
+                var menu = new ContextMenu();
+                foreach (var sf in _overflowFiles)
                 {
-                    var menu = new ContextMenu();
-                    foreach (var sf in _overflowFiles)
+                    var item = new System.Windows.Controls.MenuItem
                     {
-                        var item = new System.Windows.Controls.MenuItem
-                        {
-                            Header = System.IO.Path.GetFileNameWithoutExtension(sf.DisplayName)
-                        };
-                        var pathToRun = sf.Path;
-                        item.Click += (_, _) => ShellHelper.StartProcess(pathToRun);
-                        menu.Items.Add(item);
-                    }
-                    if (menu.Items.Count > 0)
-                    {
-                        menu.PlacementTarget = _overflowButton;
-                        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
-                        menu.IsOpen = true;
-                    }
+                        Header = System.IO.Path.GetFileNameWithoutExtension(sf.DisplayName)
+                    };
+                    var pathToRun = sf.Path;
+                    item.Click += (_, _) => ShellHelper.StartProcess(pathToRun);
+                    menu.Items.Add(item);
                 }
-            };
-
-            if (ToolbarItems.Parent is Panel parentPanel && !parentPanel.Children.Contains(_overflowButton))
-            {
-                parentPanel.Children.Add(_overflowButton);
+                if (menu.Items.Count > 0)
+                {
+                    menu.PlacementTarget = OverflowButton;
+                    menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+                    menu.IsOpen = true;
+                }
             }
         }
 
@@ -269,9 +244,9 @@ namespace RetroBar.Controls
             }
 
             EnsureOverflowButton();
-            if (_overflowButton != null)
+            if (OverflowButton != null)
             {
-                _overflowButton.Visibility = _overflowFiles.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                OverflowButton.Visibility = _overflowFiles.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             }
         }
 
@@ -514,3 +489,4 @@ namespace RetroBar.Controls
         }
     }
 }
+
