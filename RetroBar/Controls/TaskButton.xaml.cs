@@ -562,7 +562,10 @@ namespace RetroBar.Controls
 
                     _lastActiveGroupWindow = targetWindow;
 
-                    if (targetWindow.State == ApplicationWindow.WindowState.Active && targetWindow.CanMinimize)
+                    bool isTargetActive = targetWindow.State == ApplicationWindow.WindowState.Active ||
+                                          (ReferenceEquals(targetWindow, Window) && PressedWindowState == ApplicationWindow.WindowState.Active);
+
+                    if (isTargetActive && targetWindow.CanMinimize)
                     {
                         targetWindow.Minimize();
                     }
@@ -664,6 +667,7 @@ namespace RetroBar.Controls
         }
     }
 }
+
 
 
 

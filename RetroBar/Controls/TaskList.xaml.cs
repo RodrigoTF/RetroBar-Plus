@@ -385,7 +385,7 @@ namespace RetroBar.Controls
 
             if (!_isDragging)
             {
-                if (Math.Abs(deltaX) < 5)
+                if (Math.Abs(deltaX) < 8)
                     return;
 
                 _isDragging = true;
@@ -513,6 +513,7 @@ namespace RetroBar.Controls
         }
 }
 }
+
 
 
 
