@@ -497,7 +497,7 @@ namespace RetroBar.Controls
             popup.Opened += (_, _) =>
             {
                 outerBorder.UpdateLayout();
-                popup.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+                popup.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, (Action)(() =>
                 {
                     if (!(PresentationSource.FromVisual(outerBorder) is HwndSource hwndSource))
                         return;
@@ -685,6 +685,7 @@ namespace RetroBar.Controls
         }
     }
 }
+
 
 
 
