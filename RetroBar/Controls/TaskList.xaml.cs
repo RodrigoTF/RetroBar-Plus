@@ -376,7 +376,7 @@ namespace RetroBar.Controls
             }
         }
 
-        private void TasksList_PreviewMouseMove(object sender, MouseEventArgs e)
+                private void TasksList_PreviewMouseMove(object sender, MouseEventArgs e)
         {
             if (_draggedContainer == null || _draggedWindow == null || e.LeftButton != MouseButtonState.Pressed)
                 return;
@@ -394,28 +394,33 @@ namespace RetroBar.Controls
                 Mouse.Capture(TasksList, CaptureMode.SubTree);
             }
 
+            // Revalida após Mouse.Capture caso LostMouseCapture tenha disparado
+            var draggedContainer = _draggedContainer;
+            var draggedWindow = _draggedWindow;
+            if (draggedContainer == null || draggedWindow == null)
+                return;
+
             // Move o botão arrastado pixel por pixel na horizontal junto com o mouse
-            var transform = _draggedContainer.RenderTransform as System.Windows.Media.TranslateTransform;
+            var transform = draggedContainer.RenderTransform as System.Windows.Media.TranslateTransform;
             if (transform == null)
             {
                 transform = new System.Windows.Media.TranslateTransform();
-                _draggedContainer.RenderTransform = transform;
+                draggedContainer.RenderTransform = transform;
             }
             transform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, null);
             transform.X = deltaX - _dragOriginOffsetX;
 
-            // Verifica se o centro do botão arrastado cruzou o centro de outro botão
             if (Tasks?.GroupedWindows?.SourceCollection is not System.Collections.IList sourceList)
                 return;
 
-            double draggedCenterX = _draggedContainer.TranslatePoint(new Point(_draggedContainer.ActualWidth / 2.0, 0), TasksList).X;
-            int oldIndex = sourceList.IndexOf(_draggedWindow);
+            double draggedCenterX = draggedContainer.TranslatePoint(new Point(draggedContainer.ActualWidth / 2.0, 0), TasksList).X;
+            int oldIndex = sourceList.IndexOf(draggedWindow);
             if (oldIndex < 0)
                 return;
 
             foreach (var item in TasksList.Items)
             {
-                if (ReferenceEquals(item, _draggedWindow) || item is not ManagedShell.WindowsTasks.ApplicationWindow targetWin)
+                if (ReferenceEquals(item, draggedWindow) || item is not ManagedShell.WindowsTasks.ApplicationWindow targetWin)
                     continue;
 
                 if (TasksList.ItemContainerGenerator.ContainerFromItem(item) is not FrameworkElement targetContainer)
@@ -432,7 +437,7 @@ namespace RetroBar.Controls
 
                 if (crossedRight || crossedLeft)
                 {
-                    double beforeX = _draggedContainer.TranslatePoint(new Point(0, 0), TasksList).X;
+                    double beforeX = draggedContainer.TranslatePoint(new Point(0, 0), TasksList).X;
                     var moveMethod = sourceList.GetType().GetMethod("Move", new[] { typeof(int), typeof(int) });
                     if (moveMethod != null)
                     {
@@ -441,12 +446,12 @@ namespace RetroBar.Controls
                     else
                     {
                         sourceList.RemoveAt(oldIndex);
-                        sourceList.Insert(targetIndex, _draggedWindow);
+                        sourceList.Insert(targetIndex, draggedWindow);
                         taskbarItems?.Refresh();
                     }
 
                     TasksList.UpdateLayout();
-                    double afterX = _draggedContainer.TranslatePoint(new Point(0, 0), TasksList).X;
+                    double afterX = draggedContainer.TranslatePoint(new Point(0, 0), TasksList).X;
                     _dragOriginOffsetX += (afterX - beforeX);
                     transform.X = deltaX - _dragOriginOffsetX;
                     break;
@@ -454,7 +459,6 @@ namespace RetroBar.Controls
             }
         }
 
-        
         private void TasksList_LostMouseCapture(object sender, MouseEventArgs e)
         {
             if (_isDragging && _draggedContainer != null)
@@ -507,6 +511,7 @@ namespace RetroBar.Controls
         }
 }
 }
+
 
 
 
