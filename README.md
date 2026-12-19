@@ -1,36 +1,38 @@
-﻿# RetroBar Plus
+# RetroBar (Fork Personalizado)
 
-Fork modificado do [RetroBar](https://github.com/dremin/RetroBar) (por [dremin](https://github.com/dremin) e contribuidores), mantendo o visual clássico das barras de tarefas do Windows 95, 98, Me, 2000, XP e Vista no Windows 10/11, mas com melhorias de usabilidade voltadas para o uso diário moderno.
+Fork do [RetroBar](https://github.com/dremin/RetroBar) com melhorias voltadas ao uso diario no Windows 10/11, mantendo o visual classico (Windows Vista Aero) sem abrir mao da compatibilidade com aplicativos modernos.
 
-> **Aviso de origem:** Este projeto é uma derivação independente baseada no código-fonte aberto do **RetroBar** (licença Apache 2.0). Todo o crédito pela arquitetura base, temas clássicos e integração com o shell do Windows pertence aos autores originais.
+## Principais melhorias neste fork
 
----
+### 1. Suporte nativo a aplicativos UWP/MSIX no Quick Launch
+- Leitura direta dos AUMIDs fixados na barra de tarefas atraves do registro `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband\Favorites`.
+- Extracao dos icones originais coloridos via `SHCreateItemFromParsingName` e `IShellItemImageFactory` (`RetroBar/Utilities/PinnedUwpHelper.cs`), sem criar atalhos `.lnk` artificiais na pasta `User Pinned\TaskBar`.
+- Execucao direta via `shell:AppsFolder\<AUMID>` ao clicar, exibida ao lado dos atalhos Win32 quando a opcao **Usar aplicativos fixados na barra de tarefas** esta ativa.
 
-## O que mudou no RetroBar Plus
+### 2. Overflow classico com chevron (») interativo
+- Botao `OverflowButton` (») integrado diretamente ao `DockPanel` de `Toolbar.xaml` com alinhamento do simbolo no topo e area de clique/arraste estendida ate a base da barra (comportamento fiel ao Windows Vista).
+- **Clique simples:** abre o menu de contexto com os itens excedentes exibindo o icone de cada aplicativo (`ShellFile.SmallIcon`).
+- **Arraste horizontal:** ajusta em tempo real a configuracao `QuickLaunchMaxIcons` (`Maximo de icones visiveis`).
 
-* **Agrupamento de botões por aplicativo:** Combina múltiplas janelas do mesmo programa em um único botão na barra de tarefas com nome fixo do aplicativo.
-* **Miniaturas DWM em tempo real:** Ao passar o mouse ou clicar em um botão agrupado, um popup exibe miniaturas ao vivo das janelas abertas usando a API nativa do DWM (DwmRegisterThumbnail).
-* **Opção nas Propriedades + botão Aplicar:** O agrupamento pode ser ligado ou desligado em tempo real nas Propriedades da barra, agora com um botão **Aplicar** ao lado do **OK** para testar mudanças sem fechar a janela.
-* **Alinhamento automático do Menu Iniciar no Windows 11:** Enquanto o RetroBar Plus está em execução, ele define o alinhamento do menu Iniciar do Windows 11 para a **esquerda** (TaskbarAl = 0) com broadcast WM_SETTINGCHANGE, evitando que o menu abra deslocado no centro. Ao encerrar o programa, o alinhamento original é restaurado automaticamente.
+### 3. Estabilidade na reordenacao e deduplicacao
+- Filtro de deduplicacao (`ApplyPinnedDeduplicationFilter`) reescrito de forma deterministica, calculando `allowedPaths` antes do `ListCollectionView.Filter` para evitar que icones desaparecam durante o drag-and-drop ou reavaliacoes do `ToolbarSorter`.
+- Recalculo automatico em `Folder.Files.CollectionChanged` via `Dispatcher` ao alternar entre a pasta classica do Quick Launch e a pasta `User Pinned\TaskBar`.
+- `SaveItemOrder()` preserva os itens que estao no menu de overflow para que nenhum atalho seja perdido ao reordenar.
 
----
+## Compilacao e execucao
 
-## Como compilar localmente
+Pre-requisitos: **.NET 6 SDK** (ou superior compativel com `net6.0-windows`).
 
-Pré-requisito: **.NET SDK** instalado (com suporte ao target `net6.0-windows`).
+```powershell
+# Compilar em modo Release
+dotnet build RetroBar\RetroBar.csproj -c Release -f net6.0-windows
 
-    git clone https://github.com/RodrigoTF/RetroBar-Plus.git
-    cd RetroBar-Plus
-    dotnet build RetroBar\RetroBar.csproj -c Release -f net6.0-windows
+# Executar
+Start-Process ".\RetroBar\bin\Release\net6.0-windows\RetroBar.exe"
+```
 
-O executável gerado fica em:
-`RetroBar\bin\Release\net6.0-windows\RetroBar.exe`
-
----
-
-## Créditos e Licença
-
-* **Projeto original:** [RetroBar](https://github.com/dremin/RetroBar) — criado por [dremin](https://github.com/dremin) e comunidade.
-* **Integração de Shell:** [ManagedShell](https://github.com/cairoshell/ManagedShell) — por Cairo Desktop Team.
-* **Modificações do RetroBar Plus:** [RodrigoTF](https://github.com/RodrigoTF).
-* **Licença:** Mantida a licença original **Apache License 2.0** (consulte o arquivo `LICENSE` neste repositório).
+## Configuracoes relevantes (`%LOCALAPPDATA%\RetroBar\settings.json`)
+- `ShowQuickLaunch`: exibe ou oculta a barra de Inicializacao Rapida.
+- `UsePinnedTaskbarItems`: alterna entre a pasta tradicional do Quick Launch e os aplicativos fixados na barra de tarefas (Win32 + UWP/MSIX).
+- `QuickLaunchMaxIcons`: define o limite de icones visiveis antes de agrupa-los no chevron (») (`0` = exibir todos).
+- `CombineTaskbarButtons`: ativa a deduplicacao de atalhos com o mesmo executavel/argumentos.
