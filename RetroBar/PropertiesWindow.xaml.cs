@@ -20,6 +20,19 @@ namespace RetroBar
     /// </summary>
     public partial class PropertiesWindow : Window, INotifyPropertyChanged
     {
+        private static void EnsurePrintScreenSnippingEnabled()
+        {
+            try
+            {
+                using var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Keyboard");
+                if (key != null && (key.GetValue("PrintScreenKeyForSnippingEnabled") is not int val || val != 1))
+                {
+                    key.SetValue("PrintScreenKeyForSnippingEnabled", 1, RegistryValueKind.DWord);
+                }
+            }
+            catch { }
+        }
+
         private static PropertiesWindow _instance;
 
         private readonly double _barSize;
@@ -503,3 +516,4 @@ namespace RetroBar
         }
     }
 }
+
