@@ -228,6 +228,22 @@ namespace RetroBar.Utilities
             set => Set(ref _showMultiMon, value);
         }
 
+        private bool _usePinnedTaskbarItems = true;
+        public bool UsePinnedTaskbarItems
+        {
+            get => _usePinnedTaskbarItems;
+            set
+            {
+                if (_usePinnedTaskbarItems != value)
+                {
+                    Set(ref _usePinnedTaskbarItems, value);
+                    QuickLaunchPath = value
+                        ? "%appdata%\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar"
+                        : "%appdata%\\Microsoft\\Internet Explorer\\Quick Launch";
+                }
+            }
+        }
+
         private bool _showQuickLaunch = true;
         public bool ShowQuickLaunch
         {
@@ -613,5 +629,7 @@ namespace RetroBar.Utilities
 }
     #endregion
 }
+
+
 
 
