@@ -348,7 +348,7 @@ namespace RetroBar.Controls
             {
                 From = fromX,
                 To = 0,
-                Duration = TimeSpan.FromMilliseconds(180),
+                Duration = TimeSpan.FromMilliseconds(220),
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             };
             transform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, anim);
@@ -361,10 +361,10 @@ namespace RetroBar.Controls
 
             if (fromDragOver)
             {
-                if (ReferenceEquals(_lastTargetItem, targetWindow) && (DateTime.UtcNow - _lastSwapTime).TotalMilliseconds < 220)
+                if (ReferenceEquals(_lastTargetItem, targetWindow) && (DateTime.UtcNow - _lastSwapTime).TotalMilliseconds < 280)
                     return;
 
-                if ((DateTime.UtcNow - _lastSwapTime).TotalMilliseconds < 140)
+                if ((DateTime.UtcNow - _lastSwapTime).TotalMilliseconds < 180)
                     return;
             }
 
@@ -428,6 +428,26 @@ namespace RetroBar.Controls
             {
                 dropInfo.DropTargetAdorner = null;
                 dropInfo.Effects = DragDropEffects.Move;
+
+                if (ReferenceEquals(sourceWindow, targetWindow))
+                    return;
+
+                // Só troca quando o cursor passar da metade (50%) do botão alvo
+                if (dropInfo.VisualTargetItem is FrameworkElement targetEl && targetEl.ActualWidth > 0 &&
+                    Tasks?.GroupedWindows?.SourceCollection is System.Collections.IList sourceList)
+                {
+                    int oldIndex = sourceList.IndexOf(sourceWindow);
+                    int targetIndex = sourceList.IndexOf(targetWindow);
+                    Point posInTarget = dropInfo.DropPosition;
+                    double targetCenterX = targetEl.TranslatePoint(new Point(targetEl.ActualWidth / 2.0, 0), dropInfo.VisualTarget).X;
+
+                    if (oldIndex < targetIndex && posInTarget.X < targetCenterX)
+                        return; // Arrastando pra direita: ainda não passou do meio do vizinho
+
+                    if (oldIndex > targetIndex && posInTarget.X > targetCenterX)
+                        return; // Arrastando pra esquerda: ainda não passou do meio do vizinho
+                }
+
                 MoveWindowInList(sourceWindow, targetWindow, fromDragOver: true);
             }
         }
@@ -435,14 +455,10 @@ namespace RetroBar.Controls
         void IDropTarget.Drop(IDropInfo dropInfo)
         {
             _lastTargetItem = null;
-            if (dropInfo.Data is ManagedShell.WindowsTasks.ApplicationWindow sourceWindow &&
-                dropInfo.TargetItem is ManagedShell.WindowsTasks.ApplicationWindow targetWindow)
-            {
-                MoveWindowInList(sourceWindow, targetWindow, fromDragOver: false);
-            }
         }
 }
 }
+
 
 
 
