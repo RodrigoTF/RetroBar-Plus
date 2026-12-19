@@ -70,6 +70,12 @@ namespace RetroBar.Controls
 
         private void Settings_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
+            if (e.PropertyName == nameof(Settings.CombineTaskbarButtons) && Folder != null)
+            {
+                ApplyPinnedDeduplicationFilter((ListCollectionView)CollectionViewSource.GetDefaultView(Folder.Files));
+                return;
+            }
+
             if (e.PropertyName == nameof(Settings.QuickLaunchOrder))
             {
                 if (_ignoreNextUpdate)
@@ -94,7 +100,50 @@ namespace RetroBar.Controls
             }
 
             ListCollectionView cvs = (ListCollectionView)CollectionViewSource.GetDefaultView(Folder.Files);
+                ApplyPinnedDeduplicationFilter(cvs);
             cvs.Refresh();
+        }
+
+        private static string ResolveShortcutTarget(string lnkPath)
+        {
+            if (string.IsNullOrEmpty(lnkPath) || !lnkPath.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
+                return lnkPath;
+
+            try
+            {
+                Type shellType = Type.GetTypeFromProgID("WScript.Shell");
+                if (shellType == null) return lnkPath;
+                dynamic shell = Activator.CreateInstance(shellType);
+                dynamic shortcut = shell.CreateShortcut(lnkPath);
+                string target = shortcut.TargetPath as string;
+                return string.IsNullOrWhiteSpace(target) ? lnkPath : target;
+            }
+            catch
+            {
+                return lnkPath;
+            }
+        }
+
+        private void ApplyPinnedDeduplicationFilter(ListCollectionView cvs)
+        {
+            if (cvs == null) return;
+
+            if (!Settings.Instance.CombineTaskbarButtons)
+            {
+                cvs.Filter = null;
+                return;
+            }
+
+            var seenTargets = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            cvs.Filter = obj =>
+            {
+                if (obj is ShellFile sf)
+                {
+                    string target = ResolveShortcutTarget(sf.Path);
+                    return seenTargets.Add(target);
+                }
+                return true;
+            };
         }
 
         private void SetupFolder(string path)
@@ -115,6 +164,7 @@ namespace RetroBar.Controls
             {
                 ToolbarItems.ItemsSource = Folder.Files;
                 ListCollectionView cvs = (ListCollectionView)CollectionViewSource.GetDefaultView(Folder.Files);
+                ApplyPinnedDeduplicationFilter(cvs);
                 cvs.CustomSort = new ToolbarSorter(this);
             }
         }
