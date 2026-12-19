@@ -328,32 +328,18 @@ namespace RetroBar.Controls
                 e.Handled = true;
         }
     
-        void IDropTarget.DragOver(IDropInfo dropInfo)
+        private void MoveWindowInList(ManagedShell.WindowsTasks.ApplicationWindow sourceWindow, ManagedShell.WindowsTasks.ApplicationWindow targetWindow)
         {
-            if (dropInfo.Data is ManagedShell.WindowsTasks.ApplicationWindow &&
-                dropInfo.TargetItem is ManagedShell.WindowsTasks.ApplicationWindow)
-            {
-                dropInfo.DropTargetAdorner = DropTargetAdorners.Insert;
-                dropInfo.Effects = DragDropEffects.Move;
-            }
-        }
-
-        void IDropTarget.Drop(IDropInfo dropInfo)
-        {
-            if (Tasks?.GroupedWindows?.SourceCollection is not System.Collections.IList sourceList)
-                return;
-
-            if (dropInfo.Data is not ManagedShell.WindowsTasks.ApplicationWindow sourceWindow ||
-                dropInfo.TargetItem is not ManagedShell.WindowsTasks.ApplicationWindow targetWindow)
-                return;
-
             if (ReferenceEquals(sourceWindow, targetWindow))
+                return;
+
+            if (Tasks?.GroupedWindows?.SourceCollection is not System.Collections.IList sourceList)
                 return;
 
             int oldIndex = sourceList.IndexOf(sourceWindow);
             int targetIndex = sourceList.IndexOf(targetWindow);
 
-            if (oldIndex < 0 || targetIndex < 0)
+            if (oldIndex < 0 || targetIndex < 0 || oldIndex == targetIndex)
                 return;
 
             var moveMethod = sourceList.GetType().GetMethod("Move", new[] { typeof(int), typeof(int) });
@@ -370,8 +356,29 @@ namespace RetroBar.Controls
             taskbarItems?.Refresh();
             SetTaskButtonWidth();
         }
+
+        void IDropTarget.DragOver(IDropInfo dropInfo)
+        {
+            if (dropInfo.Data is ManagedShell.WindowsTasks.ApplicationWindow sourceWindow &&
+                dropInfo.TargetItem is ManagedShell.WindowsTasks.ApplicationWindow targetWindow)
+            {
+                dropInfo.DropTargetAdorner = null;
+                dropInfo.Effects = DragDropEffects.Move;
+                MoveWindowInList(sourceWindow, targetWindow);
+            }
+        }
+
+        void IDropTarget.Drop(IDropInfo dropInfo)
+        {
+            if (dropInfo.Data is ManagedShell.WindowsTasks.ApplicationWindow sourceWindow &&
+                dropInfo.TargetItem is ManagedShell.WindowsTasks.ApplicationWindow targetWindow)
+            {
+                MoveWindowInList(sourceWindow, targetWindow);
+            }
+        }
 }
 }
+
 
 
 
