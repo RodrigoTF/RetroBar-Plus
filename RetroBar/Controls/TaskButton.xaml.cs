@@ -496,7 +496,8 @@ namespace RetroBar.Controls
 
             popup.Opened += (_, _) =>
             {
-                popup.Dispatcher.BeginInvoke(new Action(() =>
+                outerBorder.UpdateLayout();
+                popup.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
                 {
                     if (!(PresentationSource.FromVisual(outerBorder) is HwndSource hwndSource))
                         return;
@@ -548,7 +549,7 @@ namespace RetroBar.Controls
                 if (group.Count > 1)
                 {
                     _hoverOpenTimer?.Stop();
-                    CloseGroupPopup();
+                    
 
                     // Prioridade: 1) janela do grupo que esta ativa agora, 2) ultima janela usada registrada, 3) Window base
                     var activeInGroup = System.Linq.Enumerable.FirstOrDefault(group, w => w.State == ApplicationWindow.WindowState.Active);
@@ -578,6 +579,7 @@ namespace RetroBar.Controls
                     }
                     else
                     {
+                        CloseGroupPopup();
                         targetWindow.BringToFront();
                     }
                     return;
@@ -683,6 +685,8 @@ namespace RetroBar.Controls
         }
     }
 }
+
+
 
 
 
