@@ -65,6 +65,7 @@ namespace RetroBar
 
         private void App_OnExit(object sender, ExitEventArgs e)
         {
+            TaskbarAlignmentHelper.RestoreOriginal();
             ExitApp();
         }
 
