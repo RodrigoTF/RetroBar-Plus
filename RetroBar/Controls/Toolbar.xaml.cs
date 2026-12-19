@@ -141,10 +141,12 @@ namespace RetroBar.Controls
                 Content = "»",
                 FontSize = 11,
                 FontWeight = FontWeights.Bold,
-                Padding = new Thickness(3, 0, 3, 2),
-                Margin = new Thickness(2, 2, 2, 0),
-                VerticalAlignment = VerticalAlignment.Top,
-                VerticalContentAlignment = VerticalAlignment.Top,
+                Padding = new Thickness(3, 1, 3, 1),
+                Margin = new Thickness(2, 0, 2, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
+                MinHeight = 20,
+                MinWidth = 16,
                 Background = System.Windows.Media.Brushes.Transparent,
                 BorderThickness = new Thickness(0),
                 Foreground = System.Windows.Media.Brushes.White,
@@ -218,7 +220,7 @@ namespace RetroBar.Controls
                 }
             };
 
-            if (ToolbarItems.Parent is System.Windows.Controls.Panel parentPanel)
+            if (ToolbarItems.Parent is System.Windows.Controls.Panel parentPanel && !parentPanel.Children.Contains(_overflowButton))
             {
                 parentPanel.Children.Add(_overflowButton);
             }
@@ -268,6 +270,7 @@ namespace RetroBar.Controls
             if (_overflowButton != null)
             {
                 _overflowButton.Visibility = _overflowFiles.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            cvs.Refresh();
             }
         }
 
@@ -503,6 +506,7 @@ namespace RetroBar.Controls
         }
     }
 }
+
 
 
 
