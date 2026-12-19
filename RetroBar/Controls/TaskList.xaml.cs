@@ -329,9 +329,12 @@ namespace RetroBar.Controls
                 e.Handled = true;
         }
     
+        private DateTime _lastSwapTime = DateTime.MinValue;
+        private object _lastTargetItem;
+
         private void AnimateButtonSlide(FrameworkElement element, double fromX)
         {
-            if (element == null || Math.Abs(fromX) < 1)
+            if (element == null || Math.Abs(fromX) < 2)
                 return;
 
             var transform = element.RenderTransform as System.Windows.Media.TranslateTransform;
@@ -345,16 +348,25 @@ namespace RetroBar.Controls
             {
                 From = fromX,
                 To = 0,
-                Duration = TimeSpan.FromMilliseconds(140),
+                Duration = TimeSpan.FromMilliseconds(180),
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             };
             transform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, anim);
         }
 
-        private void MoveWindowInList(ManagedShell.WindowsTasks.ApplicationWindow sourceWindow, ManagedShell.WindowsTasks.ApplicationWindow targetWindow)
+        private void MoveWindowInList(ManagedShell.WindowsTasks.ApplicationWindow sourceWindow, ManagedShell.WindowsTasks.ApplicationWindow targetWindow, bool fromDragOver = false)
         {
             if (ReferenceEquals(sourceWindow, targetWindow))
                 return;
+
+            if (fromDragOver)
+            {
+                if (ReferenceEquals(_lastTargetItem, targetWindow) && (DateTime.UtcNow - _lastSwapTime).TotalMilliseconds < 220)
+                    return;
+
+                if ((DateTime.UtcNow - _lastSwapTime).TotalMilliseconds < 140)
+                    return;
+            }
 
             if (Tasks?.GroupedWindows?.SourceCollection is not System.Collections.IList sourceList)
                 return;
@@ -365,7 +377,9 @@ namespace RetroBar.Controls
             if (oldIndex < 0 || targetIndex < 0 || oldIndex == targetIndex)
                 return;
 
-            // Guarda a posição X antiga dos botões visíveis antes de reordenar
+            _lastSwapTime = DateTime.UtcNow;
+            _lastTargetItem = targetWindow;
+
             var oldPositions = new System.Collections.Generic.Dictionary<object, double>();
             foreach (var item in TasksList.Items)
             {
@@ -385,12 +399,11 @@ namespace RetroBar.Controls
             {
                 sourceList.RemoveAt(oldIndex);
                 sourceList.Insert(targetIndex, sourceWindow);
+                taskbarItems?.Refresh();
             }
 
-            taskbarItems?.Refresh();
             SetTaskButtonWidth();
 
-            // Após o layout atualizar, anima cada botão que mudou de lugar deslizando até a nova posição
             Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
             {
                 foreach (var kvp in oldPositions)
@@ -415,20 +428,22 @@ namespace RetroBar.Controls
             {
                 dropInfo.DropTargetAdorner = null;
                 dropInfo.Effects = DragDropEffects.Move;
-                MoveWindowInList(sourceWindow, targetWindow);
+                MoveWindowInList(sourceWindow, targetWindow, fromDragOver: true);
             }
         }
 
         void IDropTarget.Drop(IDropInfo dropInfo)
         {
+            _lastTargetItem = null;
             if (dropInfo.Data is ManagedShell.WindowsTasks.ApplicationWindow sourceWindow &&
                 dropInfo.TargetItem is ManagedShell.WindowsTasks.ApplicationWindow targetWindow)
             {
-                MoveWindowInList(sourceWindow, targetWindow);
+                MoveWindowInList(sourceWindow, targetWindow, fromDragOver: false);
             }
         }
 }
 }
+
 
 
 
