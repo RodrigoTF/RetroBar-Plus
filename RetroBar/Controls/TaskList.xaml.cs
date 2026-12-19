@@ -146,10 +146,9 @@ namespace RetroBar.Controls
                 }
 
                 TasksList.ItemsSource = taskbarItems;
-                TasksList.PreviewMouseLeftButtonDown += TasksList_PreviewMouseLeftButtonDown;
-                TasksList.PreviewMouseMove += TasksList_PreviewMouseMove;
-                TasksList.PreviewMouseLeftButtonUp += TasksList_PreviewMouseLeftButtonUp;
-                TasksList.LostMouseCapture += TasksList_LostMouseCapture;
+                TasksList.AddHandler(UIElement.PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(TasksList_PreviewMouseLeftButtonDown), true);
+                TasksList.AddHandler(UIElement.PreviewMouseMoveEvent, new MouseEventHandler(TasksList_PreviewMouseMove), true);
+                TasksList.AddHandler(UIElement.PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler(TasksList_PreviewMouseLeftButtonUp), true);
 
                 Settings.Instance.PropertyChanged += Settings_PropertyChanged;
                 Host.hotkeyManager.TaskbarHotkeyPressed += TaskList_TaskbarHotkeyPressed;
@@ -391,7 +390,7 @@ namespace RetroBar.Controls
 
                 _isDragging = true;
                 Panel.SetZIndex(_draggedContainer, 999);
-                Mouse.Capture(TasksList, CaptureMode.SubTree);
+                TasksList.CaptureMouse();
             }
 
             // Revalida após Mouse.Capture caso LostMouseCapture tenha disparado
@@ -461,6 +460,9 @@ namespace RetroBar.Controls
 
         private void TasksList_LostMouseCapture(object sender, MouseEventArgs e)
         {
+            if (Mouse.LeftButton == MouseButtonState.Pressed)
+                return;
+
             if (_isDragging && _draggedContainer != null)
             {
                 Panel.SetZIndex(_draggedContainer, 0);
@@ -511,6 +513,7 @@ namespace RetroBar.Controls
         }
 }
 }
+
 
 
 
