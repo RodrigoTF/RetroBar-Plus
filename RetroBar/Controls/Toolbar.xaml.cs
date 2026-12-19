@@ -141,9 +141,10 @@ namespace RetroBar.Controls
                 Content = "»",
                 FontSize = 11,
                 FontWeight = FontWeights.Bold,
-                Padding = new Thickness(4, 0, 4, 0),
-                Margin = new Thickness(2, 1, 2, 1),
-                VerticalAlignment = VerticalAlignment.Stretch,
+                Padding = new Thickness(3, 0, 3, 2),
+                Margin = new Thickness(2, 2, 2, 0),
+                VerticalAlignment = VerticalAlignment.Top,
+                VerticalContentAlignment = VerticalAlignment.Top,
                 Background = System.Windows.Media.Brushes.Transparent,
                 BorderThickness = new Thickness(0),
                 Foreground = System.Windows.Media.Brushes.White,
@@ -502,5 +503,6 @@ namespace RetroBar.Controls
         }
     }
 }
+
 
 
