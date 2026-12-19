@@ -286,6 +286,7 @@ namespace RetroBar.Controls
         private DispatcherTimer _hoverOpenTimer;
         private DispatcherTimer _hoverCloseTimer;
         private ManagedShell.WindowsTasks.ApplicationWindow _lastActiveGroupWindow;
+        private ManagedShell.WindowsTasks.ApplicationWindow _pressedActiveGroupWindow;
         private readonly List<IntPtr> _activeThumbs = new List<IntPtr>();
 
         private void EnsureHoverTimers()
@@ -562,8 +563,11 @@ namespace RetroBar.Controls
 
                     _lastActiveGroupWindow = targetWindow;
 
-                    bool isTargetActive = targetWindow.State == ApplicationWindow.WindowState.Active ||
+                    bool isTargetActive = (_pressedActiveGroupWindow != null && ReferenceEquals(targetWindow, _pressedActiveGroupWindow)) ||
+                                          targetWindow.State == ApplicationWindow.WindowState.Active ||
                                           (ReferenceEquals(targetWindow, Window) && PressedWindowState == ApplicationWindow.WindowState.Active);
+
+                    _pressedActiveGroupWindow = null;
 
                     if (isTargetActive && targetWindow.CanMinimize)
                     {
@@ -617,6 +621,15 @@ namespace RetroBar.Controls
 
         private void AppButton_OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
         {
+            _pressedActiveGroupWindow = null;
+            if (Settings.Instance.CombineTaskbarButtons && Window != null && Host != null)
+            {
+                var group = Host.GetGroupWindows(Window);
+                if (group.Count > 1)
+                {
+                    _pressedActiveGroupWindow = System.Linq.Enumerable.FirstOrDefault(group, w => w.State == ApplicationWindow.WindowState.Active);
+                }
+            }
             if (e.ChangedButton == MouseButton.Left)
             {
                 PressedWindowState = Window.State;
@@ -667,6 +680,7 @@ namespace RetroBar.Controls
         }
     }
 }
+
 
 
 
