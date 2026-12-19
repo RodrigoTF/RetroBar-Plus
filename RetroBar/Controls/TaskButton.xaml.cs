@@ -1,9 +1,14 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Threading;
+using System.Windows.Interop;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media.Animation;
@@ -241,17 +246,320 @@ namespace RetroBar.Controls
             Window?.Maximize();
         }
 
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmRegisterThumbnail(IntPtr dest, IntPtr src, out IntPtr thumb);
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmUnregisterThumbnail(IntPtr thumb);
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmUpdateThumbnailProperties(IntPtr hThumb, ref DWM_THUMBNAIL_PROPERTIES props);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct DWM_THUMBNAIL_PROPERTIES
+        {
+            public uint dwFlags;
+            public RECT rcDestination;
+            public RECT rcSource;
+            public byte opacity;
+            [MarshalAs(UnmanagedType.Bool)]
+            public bool fVisible;
+            [MarshalAs(UnmanagedType.Bool)]
+            public bool fSourceClientAreaOnly;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        private const uint DWM_TNP_RECTDESTINATION = 0x00000001;
+        private const uint DWM_TNP_OPACITY = 0x00000004;
+        private const uint DWM_TNP_VISIBLE = 0x00000008;
+        private const uint DWM_TNP_SOURCECLIENTAREAONLY = 0x00000010;
+
+        private Popup _groupPopup;
+        private DispatcherTimer _hoverOpenTimer;
+        private DispatcherTimer _hoverCloseTimer;
+        private readonly List<IntPtr> _activeThumbs = new List<IntPtr>();
+
+        private void EnsureHoverTimers()
+        {
+            if (_hoverOpenTimer == null)
+            {
+                _hoverOpenTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+                _hoverOpenTimer.Tick += (_, _) =>
+                {
+                    _hoverOpenTimer.Stop();
+                    if (AppButton.IsMouseOver)
+                        ShowGroupPopup();
+                };
+            }
+
+            if (_hoverCloseTimer == null)
+            {
+                _hoverCloseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+                _hoverCloseTimer.Tick += (_, _) =>
+                {
+                    _hoverCloseTimer.Stop();
+                    if (!AppButton.IsMouseOver && (_groupPopup?.Child?.IsMouseOver != true))
+                        CloseGroupPopup();
+                };
+            }
+        }
+
+        private void CloseGroupPopup()
+        {
+            if (_groupPopup != null)
+            {
+                _groupPopup.IsOpen = false;
+                _groupPopup = null;
+            }
+            UnregisterAllThumbs();
+        }
+
+        private void UnregisterAllThumbs()
+        {
+            foreach (var thumbId in _activeThumbs)
+            {
+                DwmUnregisterThumbnail(thumbId);
+            }
+            _activeThumbs.Clear();
+        }
+
+        private void AppButton_OnToolTipOpening(object sender, ToolTipEventArgs e)
+        {
+            if (Settings.Instance.CombineTaskbarButtons && Window != null && Host != null && Host.GetGroupWindows(Window).Count > 1)
+            {
+                // Impede o ToolTip nativo de aparecer por cima do Popup de grupo
+                e.Handled = true;
+            }
+        }
+
+        private void AppButton_OnMouseEnter(object sender, MouseEventArgs e)
+        {
+            if (Window == null || Host == null)
+                return;
+
+            if (Settings.Instance.CombineTaskbarButtons && Host.GetGroupWindows(Window).Count > 1)
+            {
+                EnsureHoverTimers();
+                _hoverCloseTimer.Stop();
+                if (_groupPopup?.IsOpen != true)
+                    _hoverOpenTimer.Start();
+            }
+        }
+
+        private void AppButton_OnMouseLeave(object sender, MouseEventArgs e)
+        {
+            _hoverOpenTimer?.Stop();
+            if (_groupPopup?.IsOpen == true)
+            {
+                EnsureHoverTimers();
+                _hoverCloseTimer.Start();
+            }
+        }
+
+        private void ShowGroupPopup()
+        {
+            if (Window == null || Host == null)
+                return;
+
+            var group = Host.GetGroupWindows(Window);
+            if (group.Count <= 1)
+                return;
+
+            CloseGroupPopup();
+
+            var cardTargets = new List<(FrameworkElement Area, IntPtr SrcHandle)>();
+
+            var popup = new Popup
+            {
+                PlacementTarget = AppButton,
+                Placement = PlacementMode.Top,
+                StaysOpen = true,
+                AllowsTransparency = true,
+                PopupAnimation = PopupAnimation.Fade,
+                VerticalOffset = -4
+            };
+
+            var outerBorder = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(245, 28, 28, 32)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(180, 95, 95, 105)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(6)
+            };
+
+            outerBorder.MouseEnter += (_, _) => _hoverCloseTimer?.Stop();
+            outerBorder.MouseLeave += (_, _) =>
+            {
+                EnsureHoverTimers();
+                _hoverCloseTimer.Start();
+            };
+
+            var stack = new StackPanel
+            {
+                Orientation = Orientation.Horizontal
+            };
+
+            foreach (var w in group)
+            {
+                var target = w;
+                var isActive = target.State == ApplicationWindow.WindowState.Active;
+
+                var header = new Grid { Margin = new Thickness(2, 0, 2, 4) };
+                header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                var iconImg = new Image
+                {
+                    Source = target.Icon,
+                    Width = 14,
+                    Height = 14,
+                    Margin = new Thickness(0, 0, 5, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                Grid.SetColumn(iconImg, 0);
+
+                var titleText = new TextBlock
+                {
+                    Text = string.IsNullOrWhiteSpace(target.Title) ? "(Sem título)" : target.Title,
+                    Foreground = Brushes.White,
+                    FontSize = 11,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                Grid.SetColumn(titleText, 1);
+
+                header.Children.Add(iconImg);
+                header.Children.Add(titleText);
+
+                var previewArea = new Border
+                {
+                    Width = 196,
+                    Height = 112,
+                    Background = new SolidColorBrush(Color.FromArgb(160, 15, 15, 18)),
+                    CornerRadius = new CornerRadius(3)
+                };
+
+                var cardContent = new StackPanel();
+                cardContent.Children.Add(header);
+                cardContent.Children.Add(previewArea);
+
+                var card = new Border
+                {
+                    Width = 208,
+                    Background = new SolidColorBrush(isActive ? Color.FromArgb(95, 85, 145, 235) : Color.FromArgb(30, 255, 255, 255)),
+                    BorderBrush = new SolidColorBrush(isActive ? Color.FromArgb(220, 110, 175, 255) : Colors.Transparent),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(4),
+                    Margin = new Thickness(3, 0, 3, 0),
+                    Padding = new Thickness(5),
+                    Cursor = Cursors.Hand,
+                    Child = cardContent
+                };
+
+                cardTargets.Add((previewArea, target.Handle));
+
+                card.MouseEnter += (_, _) =>
+                {
+                    card.Background = new SolidColorBrush(Color.FromArgb(100, 255, 255, 255));
+                };
+                card.MouseLeave += (_, _) =>
+                {
+                    card.Background = new SolidColorBrush(isActive ? Color.FromArgb(95, 85, 145, 235) : Color.FromArgb(30, 255, 255, 255));
+                };
+                card.MouseLeftButtonUp += (_, _) =>
+                {
+                    CloseGroupPopup();
+                    if (target.State == ApplicationWindow.WindowState.Active && target.CanMinimize)
+                        target.Minimize();
+                    else
+                        target.BringToFront();
+                };
+
+                stack.Children.Add(card);
+            }
+
+            outerBorder.Child = stack;
+            popup.Child = outerBorder;
+            _groupPopup = popup;
+
+            popup.Opened += (_, _) =>
+            {
+                popup.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (!(PresentationSource.FromVisual(outerBorder) is HwndSource hwndSource))
+                        return;
+
+                    IntPtr destHwnd = hwndSource.Handle;
+                    var dpi = VisualTreeHelper.GetDpi(outerBorder);
+
+                    foreach (var (area, srcHandle) in cardTargets)
+                    {
+                        if (DwmRegisterThumbnail(destHwnd, srcHandle, out IntPtr thumbId) == 0 && thumbId != IntPtr.Zero)
+                        {
+                            _activeThumbs.Add(thumbId);
+
+                            Point pt = area.TransformToAncestor(hwndSource.RootVisual).Transform(new Point(0, 0));
+                            var props = new DWM_THUMBNAIL_PROPERTIES
+                            {
+                                dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_OPACITY | DWM_TNP_VISIBLE | DWM_TNP_SOURCECLIENTAREAONLY,
+                                opacity = 255,
+                                fVisible = true,
+                                fSourceClientAreaOnly = false,
+                                rcDestination = new RECT
+                                {
+                                    Left = (int)Math.Round(pt.X * dpi.DpiScaleX),
+                                    Top = (int)Math.Round(pt.Y * dpi.DpiScaleY),
+                                    Right = (int)Math.Round((pt.X + area.ActualWidth) * dpi.DpiScaleX),
+                                    Bottom = (int)Math.Round((pt.Y + area.ActualHeight) * dpi.DpiScaleY)
+                                }
+                            };
+                            DwmUpdateThumbnailProperties(thumbId, ref props);
+                        }
+                    }
+                }), DispatcherPriority.Loaded);
+            };
+
+            popup.Closed += (_, _) => UnregisterAllThumbs();
+            popup.IsOpen = true;
+        }
+
         private void AppButton_OnClick(object sender, RoutedEventArgs e)
         {
-            if (PressedWindowState == ApplicationWindow.WindowState.Active && Window?.CanMinimize == true)
+            if (Window == null || Host == null)
+                return;
+
+            if (Settings.Instance.CombineTaskbarButtons)
             {
-                Window?.Minimize();
+                var group = Host.GetGroupWindows(Window);
+                if (group.Count > 1)
+                {
+                    if (_groupPopup?.IsOpen == true)
+                        CloseGroupPopup();
+                    else
+                        ShowGroupPopup();
+                    return;
+                }
+            }
+
+            if (PressedWindowState == ApplicationWindow.WindowState.Active && Window.CanMinimize)
+            {
+                Window.Minimize();
             }
             else
             {
-                Window?.BringToFront();
+                Window.BringToFront();
             }
         }
+
 
         private void AppButton_OnMouseWheel(object sender, MouseWheelEventArgs e)
         {
@@ -332,3 +640,4 @@ namespace RetroBar.Controls
         }
     }
 }
+

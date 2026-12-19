@@ -1,4 +1,4 @@
-using ManagedShell.AppBar;
+﻿using ManagedShell.AppBar;
 using ManagedShell.Common.Helpers;
 using ManagedShell.WindowsTray;
 using System;
@@ -10,6 +10,21 @@ namespace RetroBar.Utilities
 {
     internal class Settings : INotifyPropertyChanged, IMigratableSettings
     {
+
+        public bool CombineTaskbarButtons
+        {
+            get { return _combineTaskbarButtons; }
+            set
+            {
+                if (_combineTaskbarButtons != value)
+                {
+                    _combineTaskbarButtons = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+        private bool _combineTaskbarButtons = true;
+
         private static Settings instance;
 
         public static Settings Instance
@@ -595,6 +610,8 @@ namespace RetroBar.Utilities
     {
         public string Identifier {  get; set; }
         public NotifyIconBehavior Behavior { get; set; }
-    }
+}
     #endregion
 }
+
+

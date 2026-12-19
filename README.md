@@ -113,3 +113,17 @@ You may need to adjust some Open-Shell Menu settings for the best compatibility 
 
 - Controls > Windows Key opens > Open-Shell Menu
 - Menu Look > Align start menu to working area
+
+## RetroBar Plus (Fork)
+
+Este fork (RetroBar Plus) mantem a base visual classica do RetroBar e adiciona agrupamento/combinacao de botoes com comportamento moderno de barra de tarefas (estilo Windows Vista / 7 / 11):
+
+### Funcionalidades adicionadas
+- Agrupamento por aplicativo: janelas do mesmo app (identificadas por AppUserModelID ou WinFileName) sao combinadas em um unico botao na barra de tarefas (TaskList.xaml.cs).
+- Rotulo fixo do aplicativo: em vez de exibir o titulo dinamico da aba ou pasta, o botao exibe o nome amigavel do executavel (FileDescription / ProductName), ex.: Microsoft Edge, Windows Explorer (TaskLabelConverter.cs + TaskButton.xaml).
+- Miniaturas DWM ao vivo no hover e clique: ao passar o mouse (ou clicar) em um botao com 2 ou mais janelas abertas, e exibido um Popup translucido horizontal com miniaturas ao vivo registradas via dwmapi.dll (DwmRegisterThumbnail / DwmUpdateThumbnailProperties), cada uma enquadrada no seu proprio card (208px), com icone, titulo truncado com reticencias, destaque na janela ativa e abertura/minimizacao ao clicar (TaskButton.xaml.cs).
+- Supressao do ToolTip legado em grupos: quando um aplicativo possui 2 ou mais janelas abertas, o ToolTip nativo do TaskButton e suprimido para nao sobrepor o painel de miniaturas.
+- Protecao contra reentrancia na colecao: adicionada trava (isRefreshing) no evento GroupedWindows_CollectionChanged para evitar StackOverflowException durante a atualizacao dos filtros.
+
+### Compilacao local
+    dotnet build RetroBar\RetroBar.csproj -c Release -f net6.0-windows

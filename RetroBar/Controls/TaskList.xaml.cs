@@ -3,20 +3,20 @@ using ManagedShell.WindowsTasks;
 using ManagedShell.Common.Helpers;
 using RetroBar.Utilities;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 
 namespace RetroBar.Controls
 {
-    /// <summary>
-    /// Interaction logic for TaskList.xaml
-    /// </summary>
     public partial class TaskList : UserControl
     {
         private bool isLoaded;
         private bool isScrollable;
+        private bool isRefreshing;
         private double DefaultButtonWidth;
         private double MinButtonWidth;
         private double TaskButtonLeftMargin;
@@ -39,8 +39,6 @@ namespace RetroBar.Controls
             set { SetValue(ButtonsPerRowProperty, value); }
         }
 
-        // Number of columns in a full row that get one extra pixel, so the row fills the
-        // taskbar exactly instead of leaving the floored remainder empty.
         public static DependencyProperty ExtraWidthCountProperty = DependencyProperty.Register(nameof(ExtraWidthCount), typeof(int), typeof(TaskList), new PropertyMetadata(0));
 
         public int ExtraWidthCount
@@ -70,6 +68,50 @@ namespace RetroBar.Controls
             InitializeComponent();
         }
 
+        public static string GetGroupKey(ApplicationWindow window)
+        {
+            if (window == null) return string.Empty;
+            if (!string.IsNullOrEmpty(window.AppUserModelID))
+                return window.AppUserModelID.ToLowerInvariant();
+            if (!string.IsNullOrEmpty(window.WinFileName))
+                return window.WinFileName.ToLowerInvariant();
+            return window.Title ?? window.Handle.ToString();
+        }
+
+        public List<ApplicationWindow> GetGroupWindows(ApplicationWindow reference)
+        {
+            if (reference == null || Tasks?.GroupedWindows == null)
+                return new List<ApplicationWindow>();
+
+            string key = GetGroupKey(reference);
+            var list = new List<ApplicationWindow>();
+
+            foreach (var item in Tasks.GroupedWindows)
+            {
+                if (item is ApplicationWindow w && w.ShowInTaskbar && IsAllowedOnMonitor(w) && GetGroupKey(w) == key)
+                {
+                    list.Add(w);
+                }
+            }
+
+            return list;
+        }
+
+        private bool IsAllowedOnMonitor(ApplicationWindow window)
+        {
+            if (!Settings.Instance.ShowMultiMon || Settings.Instance.MultiMonMode == MultiMonOption.AllTaskbars)
+                return true;
+
+            if (Settings.Instance.MultiMonMode == MultiMonOption.SameAsWindowAndPrimary && Host.Screen.Primary)
+                return true;
+
+            IntPtr hMonitor = window.HMonitor;
+            if (Host.Screen.Primary && !Host.windowManager.IsValidHMonitor(hMonitor))
+                return true;
+
+            return hMonitor == Host.Screen.HMonitor;
+        }
+
         private void SetStyles()
         {
             DefaultButtonWidth = Application.Current.FindResource("TaskButtonWidth") as double? ?? 0;
@@ -77,13 +119,9 @@ namespace RetroBar.Controls
             Thickness buttonMargin;
 
             if (Settings.Instance.Edge == AppBarEdge.Left || Settings.Instance.Edge == AppBarEdge.Right)
-            {
                 buttonMargin = Application.Current.FindResource("TaskButtonVerticalMargin") as Thickness? ?? new Thickness();
-            }
             else
-            {
                 buttonMargin = Application.Current.FindResource("TaskButtonMargin") as Thickness? ?? new Thickness();
-            }
 
             TaskButtonLeftMargin = buttonMargin.Left;
             TaskButtonRightMargin = buttonMargin.Right;
@@ -129,6 +167,11 @@ namespace RetroBar.Controls
             {
                 taskbarItems?.Refresh();
             }
+            else if (e.PropertyName == nameof(Settings.CombineTaskbarButtons))
+            {
+                taskbarItems?.Refresh();
+                SetTaskButtonWidth();
+            }
             else if (e.PropertyName == nameof(Settings.ShowMultiMon))
             {
                 if (Settings.Instance.MultiMonMode != MultiMonOption.AllTaskbars)
@@ -137,6 +180,7 @@ namespace RetroBar.Controls
                 }
             }
         }
+
         private void TaskList_TaskbarHotkeyPressed(object sender, HotkeyManager.TaskbarHotkeyEventArgs e)
         {
             if (Settings.Instance.WinNumHotkeysAction == WinNumHotkeysOption.SwitchTasks && Host.Screen.Primary)
@@ -144,30 +188,21 @@ namespace RetroBar.Controls
                 try
                 {
                     bool exists = taskbarItems.MoveCurrentToPosition(e.index);
-
                     if (exists)
                     {
                         ApplicationWindow window = taskbarItems.CurrentItem as ApplicationWindow;
-
                         if (e.isShiftPressed)
                         {
-                            // Open new instance when Shift is pressed
                             ShellHelper.StartProcess(window.IsUWP ? "appx:" + window.AppUserModelID : window.WinFileName);
                         }
                         else
                         {
-                            // Normal behavior - switch to existing window
                             if (window.State == ApplicationWindow.WindowState.Active && window.CanMinimize)
-                            {
                                 window.Minimize();
-                            }
                             else
-                            {
                                 window.BringToFront();
-                            }
                         }
                     }
-
                 }
                 catch (ArgumentOutOfRangeException) { }
             }
@@ -177,30 +212,22 @@ namespace RetroBar.Controls
         {
             if (obj is ApplicationWindow window)
             {
-                if (!window.ShowInTaskbar)
-                {
+                if (!window.ShowInTaskbar || !IsAllowedOnMonitor(window))
                     return false;
-                }
 
-                if (!Settings.Instance.ShowMultiMon || Settings.Instance.MultiMonMode == MultiMonOption.AllTaskbars)
-                {
+                if (!Settings.Instance.CombineTaskbarButtons)
                     return true;
-                }
 
-                if (Settings.Instance.MultiMonMode == MultiMonOption.SameAsWindowAndPrimary && Host.Screen.Primary)
+                string key = GetGroupKey(window);
+                foreach (var item in Tasks.GroupedWindows)
                 {
-                    return true;
-                }
-
-                IntPtr hMonitor = window.HMonitor;
-                if (Host.Screen.Primary && !Host.windowManager.IsValidHMonitor(hMonitor))
-                {
-                    return true;
-                }
-
-                if (hMonitor != Host.Screen.HMonitor)
-                {
-                    return false;
+                    if (item is ApplicationWindow other && other.ShowInTaskbar && IsAllowedOnMonitor(other))
+                    {
+                        if (GetGroupKey(other) == key)
+                        {
+                            return other.Handle == window.Handle;
+                        }
+                    }
                 }
             }
 
@@ -216,17 +243,26 @@ namespace RetroBar.Controls
             }
 
             if (Host != null)
-            {
                 Host.hotkeyManager.TaskbarHotkeyPressed -= TaskList_TaskbarHotkeyPressed;
-            }
 
             Settings.Instance.PropertyChanged -= Settings_PropertyChanged;
-
             isLoaded = false;
         }
 
         private void GroupedWindows_CollectionChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
         {
+            if (!isRefreshing && taskbarItems != null)
+            {
+                isRefreshing = true;
+                try
+                {
+                    taskbarItems.Refresh();
+                }
+                finally
+                {
+                    isRefreshing = false;
+                }
+            }
             SetTaskButtonWidth();
         }
 
@@ -237,22 +273,19 @@ namespace RetroBar.Controls
 
         private void SetTaskButtonWidth()
         {
-            if (Host is null)
-                return; // The state is trashed, but presumably it's just a transition
+            if (Host is null) return;
 
             if (Settings.Instance.Edge == AppBarEdge.Left || Settings.Instance.Edge == AppBarEdge.Right)
             {
                 ExtraWidthCount = 0;
                 ButtonWidth = ActualWidth;
-                SetScrollable(true); // while technically not always scrollable, we don't run into DPI-specific issues with it enabled while vertical
+                SetScrollable(true);
                 return;
             }
 
-            double height = ActualHeight;
             int rows = Host.Rows;
-
             int taskCount = TasksList.Items.Count;
-            TasksList.AlternationCount = taskCount; // keep in sync for correct AlternationIndex
+            TasksList.AlternationCount = taskCount;
 
             double margin = TaskButtonLeftMargin + TaskButtonRightMargin;
             ButtonsPerRow = Math.Max(1, (int)Math.Ceiling((double)taskCount / rows));
@@ -262,7 +295,6 @@ namespace RetroBar.Controls
 
             if (maxWidth > defaultWidth)
             {
-                // Room to spare: keep the default width and leave the trailing gap.
                 ExtraWidthCount = 0;
                 ButtonWidth = defaultWidth;
                 SetScrollable(false);
@@ -275,8 +307,6 @@ namespace RetroBar.Controls
             }
             else
             {
-                // Buttons are shrunk to fit a full row: spread the pixels lost to flooring
-                // across the columns so the row fills the taskbar.
                 double baseWidth = Math.Floor(maxWidth);
                 ButtonWidth = baseWidth;
                 ExtraWidthCount = (int)Math.Floor(TasksList.ActualWidth) - (int)baseWidth * ButtonsPerRow;
@@ -287,25 +317,16 @@ namespace RetroBar.Controls
         private void SetScrollable(bool canScroll)
         {
             if (canScroll == isScrollable) return;
-
-            if (canScroll)
-            {
-                TasksScrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-            }
-            else
-            {
-                TasksScrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
-            }
-
+            TasksScrollViewer.VerticalScrollBarVisibility = canScroll ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
             isScrollable = canScroll;
         }
 
-        private void TasksScrollViewer_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+        private void TasksScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
             if (!isScrollable && Settings.Instance.TaskWheelAction == TaskWheelActionOption.DoNothing)
-            {
                 e.Handled = true;
-            }
         }
     }
 }
+
+
