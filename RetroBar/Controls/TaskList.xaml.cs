@@ -167,7 +167,7 @@ namespace RetroBar.Controls
             {
                 taskbarItems?.Refresh();
             }
-            else if (e.PropertyName == nameof(Settings.CombineTaskbarButtons))
+            else if ((e.PropertyName == nameof(Settings.CombineTaskbarButtons) || e.PropertyName == "CombineTaskbarButtons"))
             {
                 taskbarItems?.Refresh();
                 SetTaskButtonWidth();
@@ -328,5 +328,6 @@ namespace RetroBar.Controls
         }
     }
 }
+
 
 

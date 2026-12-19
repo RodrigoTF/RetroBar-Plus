@@ -77,6 +77,7 @@ namespace RetroBar
             _screen = screen;
 
             InitializeComponent();
+            CombineTaskbarButtonsCheckBox.IsChecked = Settings.Instance.CombineTaskbarButtons;
 
             LoadPreviewHeight();
             LoadAutoStart();
@@ -299,8 +300,22 @@ namespace RetroBar
             }
         }
 
+                private void ApplyCombineSetting()
+        {
+            if (CombineTaskbarButtonsCheckBox != null)
+            {
+                Settings.Instance.CombineTaskbarButtons = CombineTaskbarButtonsCheckBox.IsChecked == true;
+            }
+        }
+
+        private void Apply_OnClick(object sender, RoutedEventArgs e)
+        {
+            ApplyCombineSetting();
+        }
+
         private void OK_OnClick(object sender, RoutedEventArgs e)
         {
+            ApplyCombineSetting();
             Close();
         }
 

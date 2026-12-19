@@ -157,7 +157,7 @@
                                 <ComboBox x:Name="cboLanguageSelect"
                                           SelectedValue="{Binding Source={x:Static Settings:Settings.Instance}, Path=Language, UpdateSourceTrigger=PropertyChanged}" />
                             </DockPanel>
-                                        <CheckBox Content="Combinar botões da barra de tarefas (RetroBar Plus)" IsChecked="{Binding CombineTaskbarButtons, Mode=TwoWay}" Margin="0,4,0,4" />
+                                        <CheckBox x:Name="CombineTaskbarButtonsCheckBox" Content="Combinar botões da barra de tarefas (RetroBar Plus)" Margin="0,4,0,4" />
             </StackPanel>
                     </GroupBox>
                     <GroupBox Header="{DynamicResource taskbar_appearance}">
@@ -624,8 +624,12 @@
                     Margin="0,7,0,0">
             <Button Content="{DynamicResource ok_dialog}"
                     Click="OK_OnClick" />
+            <Button Content="Aplicar"
+                    Margin="6,0,0,0"
+                    Click="Apply_OnClick" />
         </StackPanel>
     </Grid>
 </Window>
+
 
 
