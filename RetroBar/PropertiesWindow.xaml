@@ -311,12 +311,12 @@
                                 <Button HorizontalAlignment="Right"
                                         Content="{DynamicResource select_location}"
                                         Click="SetQuickLaunchLocation_OnClick" />
+                            </DockPanel>
                 <CheckBox x:Name="cbUsePinnedTaskbarItems"
-                          Margin="20,4,0,4"
+                          Margin="24,4,0,4"
                           Content="Usar aplicativos fixados na barra de tarefas (em vez da pasta antiga)"
                           IsChecked="{Binding Source={x:Static Settings:Settings.Instance}, Path=UsePinnedTaskbarItems, UpdateSourceTrigger=PropertyChanged}"
                           Visibility="{Binding Source={x:Static Settings:Settings.Instance}, Path=ShowQuickLaunch, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource boolToVisibilityConverter}}" />
-                            </DockPanel>
                         </StackPanel>
                     </GroupBox>
                     <GroupBox Header="{DynamicResource taskbar_scale}">
@@ -635,6 +635,7 @@
         </StackPanel>
     </Grid>
 </Window>
+
 
 
 
