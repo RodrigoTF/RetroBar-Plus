@@ -149,6 +149,7 @@ namespace RetroBar.Controls
                 TasksList.PreviewMouseLeftButtonDown += TasksList_PreviewMouseLeftButtonDown;
                 TasksList.PreviewMouseMove += TasksList_PreviewMouseMove;
                 TasksList.PreviewMouseLeftButtonUp += TasksList_PreviewMouseLeftButtonUp;
+                TasksList.LostMouseCapture += TasksList_LostMouseCapture;
 
                 Settings.Instance.PropertyChanged += Settings_PropertyChanged;
                 Host.hotkeyManager.TaskbarHotkeyPressed += TaskList_TaskbarHotkeyPressed;
@@ -390,7 +391,7 @@ namespace RetroBar.Controls
 
                 _isDragging = true;
                 Panel.SetZIndex(_draggedContainer, 999);
-                TasksList.CaptureMouse();
+                Mouse.Capture(TasksList, CaptureMode.SubTree);
             }
 
             // Move o botão arrastado pixel por pixel na horizontal junto com o mouse
@@ -453,11 +454,36 @@ namespace RetroBar.Controls
             }
         }
 
+        
+        private void TasksList_LostMouseCapture(object sender, MouseEventArgs e)
+        {
+            if (_isDragging && _draggedContainer != null)
+            {
+                Panel.SetZIndex(_draggedContainer, 0);
+                var transform = _draggedContainer.RenderTransform as System.Windows.Media.TranslateTransform;
+                if (transform != null)
+                {
+                    var anim = new DoubleAnimation
+                    {
+                        To = 0,
+                        Duration = TimeSpan.FromMilliseconds(120),
+                        EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                    };
+                    transform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, anim);
+                }
+            }
+
+            _isDragging = false;
+            _draggedContainer = null;
+            _draggedWindow = null;
+            _dragOriginOffsetX = 0;
+        }
+
         private void TasksList_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
             if (_isDragging && _draggedContainer != null)
             {
-                TasksList.ReleaseMouseCapture();
+                Mouse.Capture(null);
                 Panel.SetZIndex(_draggedContainer, 0);
 
                 var transform = _draggedContainer.RenderTransform as System.Windows.Media.TranslateTransform;
@@ -481,6 +507,7 @@ namespace RetroBar.Controls
         }
 }
 }
+
 
 
 
