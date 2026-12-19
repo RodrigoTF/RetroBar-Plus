@@ -75,7 +75,7 @@ namespace RetroBar.Controls
 
         private void Settings_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if ((e.PropertyName == nameof(Settings.CombineTaskbarButtons) || e.PropertyName == nameof(Settings.QuickLaunchMaxIcons)) && Folder != null)
+            if ((e.PropertyName == nameof(Settings.CombineTaskbarButtons) || (e.PropertyName == nameof(Settings.QuickLaunchMaxIcons) || e.PropertyName == nameof(Settings.UsePinnedTaskbarItems))) && Folder != null)
             {
                 Refresh();
                 return;
@@ -106,6 +106,7 @@ namespace RetroBar.Controls
 
             ListCollectionView cvs = (ListCollectionView)CollectionViewSource.GetDefaultView(Folder.Files);
             ApplyPinnedDeduplicationFilter(cvs);
+            RefreshPinnedUwpItems();
             cvs.Refresh();
         }
 
@@ -270,8 +271,34 @@ namespace RetroBar.Controls
 
                 ListCollectionView cvs = (ListCollectionView)CollectionViewSource.GetDefaultView(Folder.Files);
                 ApplyPinnedDeduplicationFilter(cvs);
+            RefreshPinnedUwpItems();
                 cvs.Refresh();
             }), System.Windows.Threading.DispatcherPriority.Background);
+        }
+
+                private void RefreshPinnedUwpItems()
+        {
+            if (PinnedUwpItems == null)
+                return;
+
+            if (!Settings.Instance.UsePinnedTaskbarItems)
+            {
+                PinnedUwpItems.ItemsSource = null;
+                PinnedUwpItems.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            var apps = PinnedUwpHelper.GetPinnedUwpApps(32);
+            PinnedUwpItems.ItemsSource = apps;
+            PinnedUwpItems.Visibility = apps.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void PinnedUwpButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string launchPath && !string.IsNullOrWhiteSpace(launchPath))
+            {
+                ShellHelper.StartProcess(launchPath);
+            }
         }
 
         private void SetupFolder(string path)
@@ -302,6 +329,7 @@ namespace RetroBar.Controls
                 ListCollectionView cvs = (ListCollectionView)CollectionViewSource.GetDefaultView(Folder.Files);
                 cvs.CustomSort = new ToolbarSorter(this);
                 ApplyPinnedDeduplicationFilter(cvs);
+            RefreshPinnedUwpItems();
 
                 if (Folder.Files is INotifyCollectionChanged newCollection)
                 {
@@ -527,6 +555,7 @@ namespace RetroBar.Controls
         }
     }
 }
+
 
 
 

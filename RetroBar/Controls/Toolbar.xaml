@@ -40,6 +40,33 @@
                 PreviewMouseLeftButtonDown="OverflowButton_PreviewMouseLeftButtonDown"
                 PreviewMouseMove="OverflowButton_PreviewMouseMove"
                 PreviewMouseLeftButtonUp="OverflowButton_PreviewMouseLeftButtonUp" />
+        <ItemsControl x:Name="PinnedUwpItems"
+                      DockPanel.Dock="Right"
+                      Focusable="False"
+                      Visibility="Collapsed"
+                      VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Button Background="Transparent"
+                            BorderThickness="0"
+                            Padding="3,2,3,2"
+                            Margin="0"
+                            ToolTip="{Binding DisplayName}"
+                            Tag="{Binding LaunchPath}"
+                            Click="PinnedUwpButton_Click">
+                        <Image Source="{Binding Icon}"
+                               Width="16"
+                               Height="16"
+                               RenderOptions.BitmapScalingMode="HighQuality" />
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
         <ItemsControl x:Name="ToolbarItems"
                       Focusable="False"
                       Style="{DynamicResource ToolbarItems}"
@@ -71,5 +98,3 @@
         </ItemsControl>
     </DockPanel>
 </UserControl>
-
-
