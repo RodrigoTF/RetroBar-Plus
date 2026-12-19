@@ -250,14 +250,38 @@ namespace RetroBar.Controls
             }
         }
 
+        private void FolderFiles_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (Folder == null)
+                return;
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (Folder == null)
+                    return;
+
+                ListCollectionView cvs = (ListCollectionView)CollectionViewSource.GetDefaultView(Folder.Files);
+                ApplyPinnedDeduplicationFilter(cvs);
+                cvs.Refresh();
+            }), System.Windows.Threading.DispatcherPriority.Background);
+        }
+
         private void SetupFolder(string path)
         {
+            if (Folder?.Files is INotifyCollectionChanged oldCollection)
+            {
+                oldCollection.CollectionChanged -= FolderFiles_CollectionChanged;
+            }
             Folder?.Dispose();
             Folder = new ShellFolder(Environment.ExpandEnvironmentVariables(path), IntPtr.Zero, true);
         }
 
         private void UnloadFolder()
         {
+            if (Folder?.Files is INotifyCollectionChanged oldCollection)
+            {
+                oldCollection.CollectionChanged -= FolderFiles_CollectionChanged;
+            }
             Folder?.Dispose();
             Folder = null;
         }
@@ -270,6 +294,12 @@ namespace RetroBar.Controls
                 ListCollectionView cvs = (ListCollectionView)CollectionViewSource.GetDefaultView(Folder.Files);
                 cvs.CustomSort = new ToolbarSorter(this);
                 ApplyPinnedDeduplicationFilter(cvs);
+
+                if (Folder.Files is INotifyCollectionChanged newCollection)
+                {
+                    newCollection.CollectionChanged -= FolderFiles_CollectionChanged;
+                    newCollection.CollectionChanged += FolderFiles_CollectionChanged;
+                }
             }
         }
 
@@ -489,4 +519,5 @@ namespace RetroBar.Controls
         }
     }
 }
+
 
