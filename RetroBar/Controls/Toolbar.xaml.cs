@@ -126,6 +126,10 @@ namespace RetroBar.Controls
 
         private readonly System.Collections.Generic.List<ShellFile> _overflowFiles = new();
         private System.Windows.Controls.Button _overflowButton;
+        private bool _isDraggingChevron;
+        private bool _chevronDidDrag;
+        private System.Windows.Point _chevronDragStart;
+        private int _chevronStartMaxIcons;
 
         private void EnsureOverflowButton()
         {
@@ -137,34 +141,79 @@ namespace RetroBar.Controls
                 Content = "»",
                 FontSize = 11,
                 FontWeight = FontWeights.Bold,
-                Padding = new Thickness(3, 0, 3, 0),
-                Margin = new Thickness(1, 0, 2, 0),
+                Padding = new Thickness(4, 0, 4, 0),
+                Margin = new Thickness(2, 1, 2, 1),
                 VerticalAlignment = VerticalAlignment.Stretch,
                 Background = System.Windows.Media.Brushes.Transparent,
                 BorderThickness = new Thickness(0),
                 Foreground = System.Windows.Media.Brushes.White,
-                ToolTip = "Mais itens",
+                ToolTip = "Clique para ver mais itens ou arraste para ajustar a quantidade",
                 Visibility = Visibility.Collapsed
             };
 
-            _overflowButton.Click += (_, _) =>
+            _overflowButton.PreviewMouseLeftButtonDown += (_, e) =>
             {
-                var menu = new System.Windows.Controls.ContextMenu();
-                foreach (var sf in _overflowFiles)
+                _isDraggingChevron = true;
+                _chevronDidDrag = false;
+                _chevronDragStart = e.GetPosition(this);
+                _chevronStartMaxIcons = Settings.Instance.QuickLaunchMaxIcons > 0
+                    ? Settings.Instance.QuickLaunchMaxIcons
+                    : (ToolbarItems.Items.Count > 0 ? ToolbarItems.Items.Count : 1);
+                _overflowButton.CaptureMouse();
+            };
+
+            _overflowButton.PreviewMouseMove += (_, e) =>
+            {
+                if (!_isDraggingChevron || e.LeftButton != MouseButtonState.Pressed)
+                    return;
+
+                var current = e.GetPosition(this);
+                double deltaX = current.X - _chevronDragStart.X;
+
+                if (Math.Abs(deltaX) >= 5)
                 {
-                    var item = new System.Windows.Controls.MenuItem
+                    _chevronDidDrag = true;
+                    _overflowButton.Cursor = Cursors.SizeWE;
+
+                    int iconStep = (int)Math.Round(deltaX / 24.0);
+                    int totalAvailable = ToolbarItems.Items.Count + _overflowFiles.Count;
+                    int newMax = Math.Max(1, Math.Min(totalAvailable, _chevronStartMaxIcons + iconStep));
+
+                    if (newMax != Settings.Instance.QuickLaunchMaxIcons)
                     {
-                        Header = System.IO.Path.GetFileNameWithoutExtension(sf.DisplayName)
-                    };
-                    var pathToRun = sf.Path;
-                    item.Click += (_, _) => ShellHelper.StartProcess(pathToRun);
-                    menu.Items.Add(item);
+                        Settings.Instance.QuickLaunchMaxIcons = newMax;
+                    }
                 }
-                if (menu.Items.Count > 0)
+            };
+
+            _overflowButton.PreviewMouseLeftButtonUp += (_, _) =>
+            {
+                if (!_isDraggingChevron)
+                    return;
+
+                _isDraggingChevron = false;
+                _overflowButton.ReleaseMouseCapture();
+                _overflowButton.Cursor = Cursors.Arrow;
+
+                if (!_chevronDidDrag)
                 {
-                    menu.PlacementTarget = _overflowButton;
-                    menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
-                    menu.IsOpen = true;
+                    var menu = new System.Windows.Controls.ContextMenu();
+                    foreach (var sf in _overflowFiles)
+                    {
+                        var item = new System.Windows.Controls.MenuItem
+                        {
+                            Header = System.IO.Path.GetFileNameWithoutExtension(sf.DisplayName)
+                        };
+                        var pathToRun = sf.Path;
+                        item.Click += (_, _) => ShellHelper.StartProcess(pathToRun);
+                        menu.Items.Add(item);
+                    }
+                    if (menu.Items.Count > 0)
+                    {
+                        menu.PlacementTarget = _overflowButton;
+                        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+                        menu.IsOpen = true;
+                    }
                 }
             };
 
@@ -453,4 +502,5 @@ namespace RetroBar.Controls
         }
     }
 }
+
 
