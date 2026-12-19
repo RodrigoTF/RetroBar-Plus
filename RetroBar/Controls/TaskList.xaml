@@ -33,7 +33,8 @@
                           HorizontalAlignment="Stretch"
                           dd:DragDrop.IsDragSource="True"
                           dd:DragDrop.IsDropTarget="True"
-                          dd:DragDrop.DragDropContext="TaskList">
+                          dd:DragDrop.DragDropContext="TaskList"
+                          dd:DragDrop.DropHandler="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType=local:TaskList}}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <WrapPanel Style="{DynamicResource TaskListWrapPanel}">
@@ -63,3 +64,4 @@
         </ScrollViewer>
     </DockPanel>
 </UserControl>
+

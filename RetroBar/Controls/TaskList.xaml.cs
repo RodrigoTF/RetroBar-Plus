@@ -1,4 +1,5 @@
-﻿using ManagedShell.AppBar;
+﻿using GongSolutions.Wpf.DragDrop;
+using ManagedShell.AppBar;
 using ManagedShell.WindowsTasks;
 using ManagedShell.Common.Helpers;
 using RetroBar.Utilities;
@@ -12,7 +13,7 @@ using System.Windows.Input;
 
 namespace RetroBar.Controls
 {
-    public partial class TaskList : UserControl
+    public partial class TaskList : UserControl, IDropTarget
     {
         private bool isLoaded;
         private bool isScrollable;
@@ -326,8 +327,53 @@ namespace RetroBar.Controls
             if (!isScrollable && Settings.Instance.TaskWheelAction == TaskWheelActionOption.DoNothing)
                 e.Handled = true;
         }
-    }
+    
+        void IDropTarget.DragOver(IDropInfo dropInfo)
+        {
+            if (dropInfo.Data is ManagedShell.WindowsTasks.ApplicationWindow &&
+                dropInfo.TargetItem is ManagedShell.WindowsTasks.ApplicationWindow)
+            {
+                dropInfo.DropTargetAdorner = DropTargetAdorners.Insert;
+                dropInfo.Effects = DragDropEffects.Move;
+            }
+        }
+
+        void IDropTarget.Drop(IDropInfo dropInfo)
+        {
+            if (Tasks?.GroupedWindows?.SourceCollection is not System.Collections.IList sourceList)
+                return;
+
+            if (dropInfo.Data is not ManagedShell.WindowsTasks.ApplicationWindow sourceWindow ||
+                dropInfo.TargetItem is not ManagedShell.WindowsTasks.ApplicationWindow targetWindow)
+                return;
+
+            if (ReferenceEquals(sourceWindow, targetWindow))
+                return;
+
+            int oldIndex = sourceList.IndexOf(sourceWindow);
+            int targetIndex = sourceList.IndexOf(targetWindow);
+
+            if (oldIndex < 0 || targetIndex < 0)
+                return;
+
+            var moveMethod = sourceList.GetType().GetMethod("Move", new[] { typeof(int), typeof(int) });
+            if (moveMethod != null)
+            {
+                moveMethod.Invoke(sourceList, new object[] { oldIndex, targetIndex });
+            }
+            else
+            {
+                sourceList.RemoveAt(oldIndex);
+                sourceList.Insert(targetIndex, sourceWindow);
+            }
+
+            taskbarItems?.Refresh();
+            SetTaskButtonWidth();
+        }
 }
+}
+
+
 
 
 
