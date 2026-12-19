@@ -52,6 +52,7 @@ namespace RetroBar
 
         private void App_OnStartup(object sender, StartupEventArgs e)
         {
+            TaskbarAlignmentHelper.SetLeftIfWindows11();
             if (Settings.Instance.UseSoftwareRendering)
             {
                 RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
@@ -207,3 +208,4 @@ namespace RetroBar
         }
     }
 }
+
