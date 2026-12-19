@@ -1,5 +1,4 @@
 ﻿using System.Windows.Media.Animation;
-using GongSolutions.Wpf.DragDrop;
 using ManagedShell.AppBar;
 using ManagedShell.WindowsTasks;
 using ManagedShell.Common.Helpers;
@@ -14,7 +13,7 @@ using System.Windows.Input;
 
 namespace RetroBar.Controls
 {
-    public partial class TaskList : UserControl, IDropTarget
+    public partial class TaskList : UserControl
     {
         private bool isLoaded;
         private bool isScrollable;
@@ -147,6 +146,9 @@ namespace RetroBar.Controls
                 }
 
                 TasksList.ItemsSource = taskbarItems;
+                TasksList.PreviewMouseLeftButtonDown += TasksList_PreviewMouseLeftButtonDown;
+                TasksList.PreviewMouseMove += TasksList_PreviewMouseMove;
+                TasksList.PreviewMouseLeftButtonUp += TasksList_PreviewMouseLeftButtonUp;
 
                 Settings.Instance.PropertyChanged += Settings_PropertyChanged;
                 Host.hotkeyManager.TaskbarHotkeyPressed += TaskList_TaskbarHotkeyPressed;
@@ -329,135 +331,157 @@ namespace RetroBar.Controls
                 e.Handled = true;
         }
     
-        private DateTime _lastSwapTime = DateTime.MinValue;
-        private object _lastTargetItem;
+        private FrameworkElement _draggedContainer;
+        private ManagedShell.WindowsTasks.ApplicationWindow _draggedWindow;
+        private Point _dragStartPoint;
+        private bool _isDragging;
+        private double _dragOriginOffsetX;
 
-        private void AnimateButtonSlide(FrameworkElement element, double fromX)
+        private FrameworkElement FindContainerAtPoint(Point ptInList, out ManagedShell.WindowsTasks.ApplicationWindow win)
         {
-            if (element == null || Math.Abs(fromX) < 2)
+            win = null;
+            foreach (var item in TasksList.Items)
+            {
+                if (item is not ManagedShell.WindowsTasks.ApplicationWindow appWin)
+                    continue;
+                if (TasksList.ItemContainerGenerator.ContainerFromItem(item) is FrameworkElement container)
+                {
+                    double left = container.TranslatePoint(new Point(0, 0), TasksList).X;
+                    double right = left + container.ActualWidth;
+                    if (ptInList.X >= left && ptInList.X <= right)
+                    {
+                        win = appWin;
+                        return container;
+                    }
+                }
+            }
+            return null;
+        }
+
+        private void TasksList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            _isDragging = false;
+            _draggedContainer = null;
+            _draggedWindow = null;
+            _dragOriginOffsetX = 0;
+
+            Point pt = e.GetPosition(TasksList);
+            var container = FindContainerAtPoint(pt, out var win);
+            if (container != null && win != null)
+            {
+                _draggedContainer = container;
+                _draggedWindow = win;
+                _dragStartPoint = pt;
+            }
+        }
+
+        private void TasksList_PreviewMouseMove(object sender, MouseEventArgs e)
+        {
+            if (_draggedContainer == null || _draggedWindow == null || e.LeftButton != MouseButtonState.Pressed)
                 return;
 
-            var transform = element.RenderTransform as System.Windows.Media.TranslateTransform;
+            Point currentPt = e.GetPosition(TasksList);
+            double deltaX = currentPt.X - _dragStartPoint.X;
+
+            if (!_isDragging)
+            {
+                if (Math.Abs(deltaX) < 5)
+                    return;
+
+                _isDragging = true;
+                Panel.SetZIndex(_draggedContainer, 999);
+                TasksList.CaptureMouse();
+            }
+
+            // Move o botão arrastado pixel por pixel na horizontal junto com o mouse
+            var transform = _draggedContainer.RenderTransform as System.Windows.Media.TranslateTransform;
             if (transform == null)
             {
                 transform = new System.Windows.Media.TranslateTransform();
-                element.RenderTransform = transform;
+                _draggedContainer.RenderTransform = transform;
             }
+            transform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, null);
+            transform.X = deltaX - _dragOriginOffsetX;
 
-            var anim = new DoubleAnimation
-            {
-                From = fromX,
-                To = 0,
-                Duration = TimeSpan.FromMilliseconds(220),
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            };
-            transform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, anim);
-        }
-
-        private void MoveWindowInList(ManagedShell.WindowsTasks.ApplicationWindow sourceWindow, ManagedShell.WindowsTasks.ApplicationWindow targetWindow, bool fromDragOver = false)
-        {
-            if (ReferenceEquals(sourceWindow, targetWindow))
-                return;
-
-            if (fromDragOver)
-            {
-                if (ReferenceEquals(_lastTargetItem, targetWindow) && (DateTime.UtcNow - _lastSwapTime).TotalMilliseconds < 280)
-                    return;
-
-                if ((DateTime.UtcNow - _lastSwapTime).TotalMilliseconds < 180)
-                    return;
-            }
-
+            // Verifica se o centro do botão arrastado cruzou o centro de outro botão
             if (Tasks?.GroupedWindows?.SourceCollection is not System.Collections.IList sourceList)
                 return;
 
-            int oldIndex = sourceList.IndexOf(sourceWindow);
-            int targetIndex = sourceList.IndexOf(targetWindow);
-
-            if (oldIndex < 0 || targetIndex < 0 || oldIndex == targetIndex)
+            double draggedCenterX = _draggedContainer.TranslatePoint(new Point(_draggedContainer.ActualWidth / 2.0, 0), TasksList).X;
+            int oldIndex = sourceList.IndexOf(_draggedWindow);
+            if (oldIndex < 0)
                 return;
 
-            _lastSwapTime = DateTime.UtcNow;
-            _lastTargetItem = targetWindow;
-
-            var oldPositions = new System.Collections.Generic.Dictionary<object, double>();
             foreach (var item in TasksList.Items)
             {
-                if (TasksList.ItemContainerGenerator.ContainerFromItem(item) is FrameworkElement container)
+                if (ReferenceEquals(item, _draggedWindow) || item is not ManagedShell.WindowsTasks.ApplicationWindow targetWin)
+                    continue;
+
+                if (TasksList.ItemContainerGenerator.ContainerFromItem(item) is not FrameworkElement targetContainer)
+                    continue;
+
+                double targetLeft = targetContainer.TranslatePoint(new Point(0, 0), TasksList).X;
+                double targetCenterX = targetLeft + (targetContainer.ActualWidth / 2.0);
+                int targetIndex = sourceList.IndexOf(targetWin);
+                if (targetIndex < 0)
+                    continue;
+
+                bool crossedRight = oldIndex < targetIndex && draggedCenterX > targetCenterX;
+                bool crossedLeft = oldIndex > targetIndex && draggedCenterX < targetCenterX;
+
+                if (crossedRight || crossedLeft)
                 {
-                    var pt = container.TranslatePoint(new Point(0, 0), TasksList);
-                    oldPositions[item] = pt.X;
-                }
-            }
-
-            var moveMethod = sourceList.GetType().GetMethod("Move", new[] { typeof(int), typeof(int) });
-            if (moveMethod != null)
-            {
-                moveMethod.Invoke(sourceList, new object[] { oldIndex, targetIndex });
-            }
-            else
-            {
-                sourceList.RemoveAt(oldIndex);
-                sourceList.Insert(targetIndex, sourceWindow);
-                taskbarItems?.Refresh();
-            }
-
-            SetTaskButtonWidth();
-
-            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
-            {
-                foreach (var kvp in oldPositions)
-                {
-                    if (TasksList.ItemContainerGenerator.ContainerFromItem(kvp.Key) is FrameworkElement container)
+                    double beforeX = _draggedContainer.TranslatePoint(new Point(0, 0), TasksList).X;
+                    var moveMethod = sourceList.GetType().GetMethod("Move", new[] { typeof(int), typeof(int) });
+                    if (moveMethod != null)
                     {
-                        var newPt = container.TranslatePoint(new Point(0, 0), TasksList);
-                        double deltaX = kvp.Value - newPt.X;
-                        if (Math.Abs(deltaX) > 2)
-                        {
-                            AnimateButtonSlide(container, deltaX);
-                        }
+                        moveMethod.Invoke(sourceList, new object[] { oldIndex, targetIndex });
                     }
+                    else
+                    {
+                        sourceList.RemoveAt(oldIndex);
+                        sourceList.Insert(targetIndex, _draggedWindow);
+                        taskbarItems?.Refresh();
+                    }
+
+                    TasksList.UpdateLayout();
+                    double afterX = _draggedContainer.TranslatePoint(new Point(0, 0), TasksList).X;
+                    _dragOriginOffsetX += (afterX - beforeX);
+                    transform.X = deltaX - _dragOriginOffsetX;
+                    break;
                 }
-            }));
-        }
-
-        void IDropTarget.DragOver(IDropInfo dropInfo)
-        {
-            if (dropInfo.Data is ManagedShell.WindowsTasks.ApplicationWindow sourceWindow &&
-                dropInfo.TargetItem is ManagedShell.WindowsTasks.ApplicationWindow targetWindow)
-            {
-                dropInfo.DropTargetAdorner = null;
-                dropInfo.Effects = DragDropEffects.Move;
-
-                if (ReferenceEquals(sourceWindow, targetWindow))
-                    return;
-
-                // Só troca quando o cursor passar da metade (50%) do botão alvo
-                if (dropInfo.VisualTargetItem is FrameworkElement targetEl && targetEl.ActualWidth > 0 &&
-                    Tasks?.GroupedWindows?.SourceCollection is System.Collections.IList sourceList)
-                {
-                    int oldIndex = sourceList.IndexOf(sourceWindow);
-                    int targetIndex = sourceList.IndexOf(targetWindow);
-                    Point posInTarget = dropInfo.DropPosition;
-                    double targetCenterX = targetEl.TranslatePoint(new Point(targetEl.ActualWidth / 2.0, 0), dropInfo.VisualTarget).X;
-
-                    if (oldIndex < targetIndex && posInTarget.X < targetCenterX)
-                        return; // Arrastando pra direita: ainda não passou do meio do vizinho
-
-                    if (oldIndex > targetIndex && posInTarget.X > targetCenterX)
-                        return; // Arrastando pra esquerda: ainda não passou do meio do vizinho
-                }
-
-                MoveWindowInList(sourceWindow, targetWindow, fromDragOver: true);
             }
         }
 
-        void IDropTarget.Drop(IDropInfo dropInfo)
+        private void TasksList_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
-            _lastTargetItem = null;
+            if (_isDragging && _draggedContainer != null)
+            {
+                TasksList.ReleaseMouseCapture();
+                Panel.SetZIndex(_draggedContainer, 0);
+
+                var transform = _draggedContainer.RenderTransform as System.Windows.Media.TranslateTransform;
+                if (transform != null)
+                {
+                    var anim = new DoubleAnimation
+                    {
+                        To = 0,
+                        Duration = TimeSpan.FromMilliseconds(120),
+                        EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                    };
+                    transform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, anim);
+                }
+                e.Handled = true;
+            }
+
+            _isDragging = false;
+            _draggedContainer = null;
+            _draggedWindow = null;
+            _dragOriginOffsetX = 0;
         }
 }
 }
+
 
 
 

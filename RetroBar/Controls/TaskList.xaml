@@ -30,12 +30,7 @@
                       VerticalScrollBarVisibility="Disabled">
             <ItemsControl x:Name="TasksList"
                           Focusable="False"
-                          HorizontalAlignment="Stretch"
-                          dd:DragDrop.IsDragSource="True"
-                          dd:DragDrop.IsDropTarget="True"
-                          dd:DragDrop.DragDropContext="TaskList"
-                          dd:DragDrop.UseDefaultDragAdorner="False"
-                          dd:DragDrop.DropHandler="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType=local:TaskList}}">
+                          HorizontalAlignment="Stretch">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <WrapPanel Style="{DynamicResource TaskListWrapPanel}">
@@ -65,6 +60,7 @@
         </ScrollViewer>
     </DockPanel>
 </UserControl>
+
 
 
 
