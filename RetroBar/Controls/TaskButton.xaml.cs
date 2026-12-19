@@ -291,7 +291,7 @@ namespace RetroBar.Controls
         {
             if (_hoverOpenTimer == null)
             {
-                _hoverOpenTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+                _hoverOpenTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
                 _hoverOpenTimer.Tick += (_, _) =>
                 {
                     _hoverOpenTimer.Stop();
@@ -542,11 +542,8 @@ namespace RetroBar.Controls
                 var group = Host.GetGroupWindows(Window);
                 if (group.Count > 1)
                 {
-                    if (_groupPopup?.IsOpen == true)
-                        CloseGroupPopup();
-                    else
-                        ShowGroupPopup();
-                    return;
+                    _hoverOpenTimer?.Stop();
+                    CloseGroupPopup();
                 }
             }
 
@@ -640,4 +637,5 @@ namespace RetroBar.Controls
         }
     }
 }
+
 
