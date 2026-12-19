@@ -78,6 +78,11 @@ namespace RetroBar.Controls
 
             if (e.PropertyName == nameof(Settings.QuickLaunchOrder))
             {
+                if (Folder != null)
+                    ApplyPinnedDeduplicationFilter((ListCollectionView)CollectionViewSource.GetDefaultView(Folder.Files));
+            }
+            if (e.PropertyName == nameof(Settings.QuickLaunchOrder))
+            {
                 if (_ignoreNextUpdate)
                 {
                     _ignoreNextUpdate = false;
@@ -234,17 +239,11 @@ namespace RetroBar.Controls
             int maxIcons = Settings.Instance.QuickLaunchMaxIcons;
             bool combine = Settings.Instance.CombineTaskbarButtons;
 
-            if (!combine && maxIcons <= 0)
-            {
-                cvs.Filter = null;
-                if (_overflowButton != null) _overflowButton.Visibility = Visibility.Collapsed;
-                return;
-            }
-
+            var allowedPaths = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var seenTargets = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
             int visibleCount = 0;
 
-            cvs.Filter = obj =>
+            foreach (var obj in cvs.SourceCollection)
             {
                 if (obj is ShellFile sf)
                 {
@@ -252,25 +251,35 @@ namespace RetroBar.Controls
                     {
                         string target = ResolveShortcutTarget(sf.Path);
                         if (!seenTargets.Add(target))
-                            return false;
+                            continue;
                     }
 
                     if (maxIcons > 0 && visibleCount >= maxIcons)
                     {
                         _overflowFiles.Add(sf);
-                        return false;
+                        continue;
                     }
 
+                    allowedPaths.Add(sf.Path);
                     visibleCount++;
                 }
-                return true;
-            };
+            }
+
+            if (!combine && maxIcons <= 0)
+            {
+                cvs.Filter = null;
+            }
+            else
+            {
+                cvs.Filter = obj => obj is not ShellFile sf || allowedPaths.Contains(sf.Path);
+            }
+
+            cvs.Refresh();
 
             EnsureOverflowButton();
             if (_overflowButton != null)
             {
                 _overflowButton.Visibility = _overflowFiles.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            cvs.Refresh();
             }
         }
 
@@ -506,6 +515,7 @@ namespace RetroBar.Controls
         }
     }
 }
+
 
 
 
